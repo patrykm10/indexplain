@@ -34,6 +34,11 @@ from .causal import CausalTimeline
 from .insights import InsightsEngine
 from .logstream import FakeLogStream, LogStream
 
+# What a browser calls this computer. Listening on 127.0.0.1 keeps other
+# computers out, but not other websites: any page open in the same browser can
+# send requests here too, so every request is checked for where it came from.
+LOCAL_NAMES = {"localhost", "127.0.0.1", "::1"}
+
 
 def _live_snapshot(spec: ClusterSpec) -> dict:
     nodes = m.snapshot_cluster(spec)
@@ -239,13 +244,45 @@ def make_handler(spec: ClusterSpec, demo: bool,
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            # another site could otherwise show the panel in a hidden frame and
+            # have the user's own clicks land on its buttons
+            self.send_header("X-Frame-Options", "DENY")
             self.end_headers()
             self.wfile.write(body)
 
         def _json(self, code: int, obj: dict):
             self._send(code, json.dumps(obj).encode(), "application/json")
 
+        def _refusal(self) -> str | None:
+            """Why this request must not be answered, or None if it may be.
+
+            Host is the name in the address bar. A site can point its own name
+            at 127.0.0.1 and then read the answers, so only this computer's
+            names will do. Origin is the page that sent a POST; the browser
+            fills it in and a page can't change it. A POST without one has to be
+            application/json, which no page can send to another site unless
+            that site agrees first.
+            """
+            host = self.headers.get("Host", "")
+            try:
+                name = urlparse(f"//{host}").hostname
+            except ValueError:
+                name = None
+            if name not in LOCAL_NAMES:
+                return ("The control panel only answers on this computer's own address: "
+                        f"http://localhost:{self.server.server_address[1]}")
+            if self.command == "POST":
+                origin = self.headers.get("Origin")
+                if origin is None:
+                    if self.headers.get_content_type() != "application/json":
+                        return "Send the request with Content-Type: application/json."
+                elif origin != f"http://{host}":
+                    return "This request came from another website, so it was refused."
+            return None
+
         def do_GET(self):
+            if refusal := self._refusal():
+                return self._json(403, {"ok": False, "error": refusal})
             path = urlparse(self.path).path
             if path in ("/", "/index.html"):
                 self._send(200, page, "text/html; charset=utf-8")
@@ -443,7 +480,10 @@ def make_handler(spec: ClusterSpec, demo: bool,
         def do_POST(self):
             try:
                 length = int(self.headers.get("Content-Length") or 0)
-                body = json.loads(self.rfile.read(length) or b"{}")
+                raw = self.rfile.read(length)
+                if refusal := self._refusal():
+                    return self._json(403, {"ok": False, "error": refusal})
+                body = json.loads(raw or b"{}")
                 if not isinstance(body, dict):
                     raise ValueError
             except ValueError:

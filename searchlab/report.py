@@ -9,6 +9,7 @@ HTML file with inline SVG charts — safe to attach to a ticket or email.
 from __future__ import annotations
 
 import json
+from html import escape
 from pathlib import Path
 
 _METRICS = [
@@ -221,15 +222,17 @@ _SWEEP_COLS = [
 
 
 def html_sweep(results: list[dict], out: str | Path,
-               title: str = "searchlab sweep") -> None:
+               title: str = "searchlab sweep", total: int | None = None) -> None:
     """Config-matrix comparison; the best cell per metric is highlighted
-    (lower is better except achieved rps)."""
+    (lower is better except achieved rps). A cell that failed says why.
+    `total` is the size of the matrix, for a sweep that isn't finished."""
+    done = [r for r in results if r["metrics"]]
     best: dict[str, float] = {}
     for _, key, lower in _SWEEP_COLS:
-        vals = [r["metrics"].get(key) for r in results if r["metrics"].get(key) is not None]
+        vals = [r["metrics"].get(key) for r in done if r["metrics"].get(key) is not None]
         if vals:
             best[key] = min(vals) if lower else max(vals)
-    idx_vals = [r["index_docs_per_s"] for r in results if r.get("index_docs_per_s")]
+    idx_vals = [r["index_docs_per_s"] for r in done if r.get("index_docs_per_s")]
     show_idx = bool(idx_vals)
     header = "<tr><td>config</td>" + "".join(
         f"<td>{label}</td>" for label, _, _ in _SWEEP_COLS
@@ -237,6 +240,10 @@ def html_sweep(results: list[dict], out: str | Path,
     rows = []
     for r in results:
         tds = [f"<td><b>{r['name']}</b></td>"]
+        if not r["metrics"]:
+            rows.append(f"<tr>{tds[0]}<td colspan='{len(_SWEEP_COLS) + show_idx}'>"
+                        f"failed: {escape(r['error'])}</td></tr>")
+            continue
         for _, key, _ in _SWEEP_COLS:
             v = r["metrics"].get(key)
             mark = " style='background:#dcefdc;font-weight:600'" \
@@ -251,7 +258,8 @@ def html_sweep(results: list[dict], out: str | Path,
     html = (
         f"<!doctype html><html><head><meta charset='utf-8'><title>{title}</title>"
         f"<style>{_STYLE}</style></head><body><h1>{title}</h1>"
-        f"<p>{len(results)} configuration(s), identical seeded workload; "
+        f"<p>{len(results)} {f'of {total} ' if total and total > len(results) else ''}"
+        "configuration(s), identical seeded workload; "
         "green = best per column.</p>"
         f"<table>{header}{''.join(rows)}</table>"
         "</body></html>"

@@ -97,7 +97,7 @@ searchlab is **open-loop**: requests fire on a fixed wall-clock schedule derived
 | Command | What it does |
 |---|---|
 | `up` | Render docker-compose and start SolrCloud (+ ZK, optionally Prometheus/Grafana) |
-| `down` | Tear down (`--volumes` to wipe data) |
+| `down` | Tear down (`--volumes` to wipe data, `--sweep` for what an interrupted sweep left running) |
 | `status` | Live nodes and collection health |
 | `create-collection` / `delete-collection` | Collection management |
 | `gen` | Generate JSONL docs from a YAML profile |
@@ -464,6 +464,8 @@ searchlab sweep examples/heap-sweep.yaml
 ```
 
 Declares a config `matrix` (any of `heap`, `gc_tune`, `solr_opts`, `solr_version`, `solr_nodes`, `engine`) and a seeded workload; every combination gets a **fresh cluster** (up, index, load, tear down — teardown guaranteed even on failure) so cells can't contaminate each other, while the generated dataset is built once and reused. Output is a JSON + HTML comparison matrix with the best cell per metric highlighted and indexing throughput per cell. Expect minutes per cell — that's the price of clean cells.
+
+A sweep runs on clusters of its own (Docker project `searchlab-sweep`, ports from 18983, files in `.searchlab/sweep`), so the one you started with `up` is left alone. The two still share the machine: stop yours first if you want clean numbers. A configuration whose cluster doesn't start is reported as failed and the others still run, and results are saved after every cell. If a sweep is killed before it can tidy up, `searchlab down --sweep` removes what it left.
 
 ## CI regression gates
 

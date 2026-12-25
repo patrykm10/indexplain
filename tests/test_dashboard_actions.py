@@ -295,6 +295,83 @@ def test_post_unknown_path_and_bad_body(demo_server):
     assert status == 400
 
 
+# --------------------------------------------------------- other websites ---
+
+@pytest.fixture
+def live_server():
+    """A live-mode handler whose runner only writes down what it was told."""
+    deleted = []
+
+    class Runner:
+        def delete_collection(self, name):
+            deleted.append(name)
+            return {"ok": True}
+
+    handler = make_handler(ClusterSpec(), demo=False, runner=Runner(), logs=None)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server.server_address[1], deleted
+    server.shutdown()
+
+
+def _delete_products(port, headers):
+    """Press "delete collection" with exactly these headers."""
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/collection/delete",
+                                 data=b'{"collection": "products"}', headers=headers)
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+@pytest.mark.parametrize("headers", [
+    pytest.param({"Origin": "https://evil.example", "Content-Type": "text/plain"},
+                 id="another-website"),
+    pytest.param({"Origin": "https://evil.example", "Content-Type": "application/json"},
+                 id="another-website-as-json"),
+    pytest.param({"Origin": "null", "Content-Type": "text/plain"}, id="sandboxed-frame"),
+    pytest.param({"Origin": "http://localhost:3000", "Content-Type": "application/json"},
+                 id="another-app-on-this-computer"),
+    pytest.param({"Content-Type": "text/plain"}, id="form-post-without-origin"),
+    pytest.param({"Host": "evil.example", "Origin": "http://evil.example",
+                  "Content-Type": "application/json"}, id="name-pointed-at-127.0.0.1"),
+])
+def test_other_websites_cannot_press_buttons(live_server, headers):
+    port, deleted = live_server
+    status, out = _delete_products(port, headers)
+    assert status == 403
+    assert out["ok"] is False and out["error"]
+    assert deleted == []
+
+
+def test_the_panels_own_requests_still_work(live_server):
+    port, deleted = live_server
+    for name in ("localhost", "127.0.0.1"):
+        here = {"Host": f"{name}:{port}", "Origin": f"http://{name}:{port}"}
+        assert _delete_products(port, {**here, "Content-Type": "application/json"})[0] == 200
+        # what the page sends while its tab closes, which can't be JSON
+        assert _delete_products(port, {**here, "Content-Type": "text/plain"})[0] == 200
+    # a script such as curl names no page
+    assert _delete_products(port, {"Content-Type": "application/json"})[0] == 200
+    assert deleted == ["products"] * 5
+
+
+@pytest.mark.parametrize("path", ["/", "/api/snapshot", "/api/logs?since=0"])
+def test_a_borrowed_name_cannot_read_the_panel(demo_server, path):
+    """A site can point its own name at 127.0.0.1. The browser then takes the
+    panel for that site and would let its scripts read every answer."""
+    req = urllib.request.Request(demo_server + path, headers={"Host": "evil.example"})
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        urllib.request.urlopen(req)
+    assert refused.value.code == 403
+
+
+def test_the_panel_cannot_be_shown_inside_another_page(demo_server):
+    with urllib.request.urlopen(demo_server + "/") as r:
+        assert r.headers["X-Frame-Options"] == "DENY"
+
+
 # ------------------------------------------------------------ lessons API ---
 
 @pytest.fixture

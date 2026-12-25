@@ -68,16 +68,19 @@ def render_compose(spec: ClusterSpec) -> str:
     return tpl.render(**spec.__dict__)
 
 
-def write_workdir(spec: ClusterSpec) -> Path:
-    WORKDIR.mkdir(exist_ok=True)
-    compose_path = WORKDIR / "docker-compose.yml"
+def write_workdir(spec: ClusterSpec, workdir: Path | None = None) -> Path:
+    """Write the files a cluster runs from. A cluster that must not disturb the
+    one in WORKDIR brings a folder (and a project name and ports) of its own."""
+    workdir = workdir or WORKDIR
+    workdir.mkdir(parents=True, exist_ok=True)
+    compose_path = workdir / "docker-compose.yml"
     compose_path.write_text(render_compose(spec))
-    (WORKDIR / "spec.json").write_text(json.dumps(spec.__dict__, indent=2))
+    (workdir / "spec.json").write_text(json.dumps(spec.__dict__, indent=2))
     if spec.monitoring:
-        (WORKDIR / "prometheus.yml").write_text(PROMETHEUS_CONFIG)
+        (workdir / "prometheus.yml").write_text(PROMETHEUS_CONFIG)
     if spec.gc_logs:
         for i in range(spec.solr_nodes):
-            (WORKDIR / "gc-logs" / f"solr{i + 1}").mkdir(parents=True, exist_ok=True)
+            (workdir / "gc-logs" / f"solr{i + 1}").mkdir(parents=True, exist_ok=True)
     return compose_path
 
 
@@ -88,16 +91,17 @@ def load_spec() -> ClusterSpec:
     return ClusterSpec(**json.loads(spec_path.read_text()))
 
 
-def up(spec: ClusterSpec, wait: bool = True, timeout: int = 180) -> None:
-    compose_path = write_workdir(spec)
+def up(spec: ClusterSpec, wait: bool = True, timeout: int = 180,
+       workdir: Path | None = None) -> None:
+    compose_path = write_workdir(spec, workdir)
     cmd = _compose_cmd() + ["-f", str(compose_path), "up", "-d"]
     subprocess.run(cmd, check=True)
     if wait:
         wait_healthy(spec, timeout=timeout)
 
 
-def down(volumes: bool = False) -> None:
-    compose_path = WORKDIR / "docker-compose.yml"
+def down(volumes: bool = False, workdir: Path | None = None) -> None:
+    compose_path = (workdir or WORKDIR) / "docker-compose.yml"
     if not compose_path.exists():
         sys.exit("searchlab: nothing to tear down (no ./.searchlab/docker-compose.yml)")
     cmd = _compose_cmd() + ["-f", str(compose_path), "down"]

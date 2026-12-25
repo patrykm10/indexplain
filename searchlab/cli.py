@@ -77,8 +77,18 @@ def up(engine, solr_version, nodes, zk_nodes, heap, gc_tune, solr_opts, base_por
 
 @main.command()
 @click.option("--volumes", is_flag=True, help="Also remove volumes (data is lost).")
-def down(volumes):
+@click.option("--sweep", is_flag=True,
+              help="Remove what an interrupted sweep left running, and not your cluster.")
+def down(volumes, sweep):
     """Stop and remove the cluster."""
+    if sweep:
+        if not sw.cluster_left():
+            raise SystemExit("searchlab: no sweep has left a cluster here")
+        sw.remove_cluster()
+        return
+    if sw.cluster_left():
+        click.echo("note: a sweep's cluster is here too. If that sweep is no longer running, "
+                   "remove it with `searchlab down --sweep`")
     cl.down(volumes=volumes)
 
 
@@ -140,33 +150,40 @@ def gen(profile_path, count, out, seed):
 def index(collection, path, threads, batch, commit_within, dry_run):
     """Bulk-index a file into a collection.
 
-    JSONL is indexed as-is. CSV/TSV/JSON columns are typed from a sample
-    and renamed onto Solr's dynamic fields (price -> price_f); use
-    --dry-run to see the mapping first.
+    JSONL is indexed as-is. CSV/TSV/JSON columns get the narrowest type that
+    keeps every value in the file, and are renamed onto Solr's dynamic fields
+    (price -> price_f); use --dry-run to see the mapping first.
     """
-    if dry_run:
-        from .tabular import describe, read_documents
-
-        plan = describe(Path(path))
-        click.echo(f"format: {plan['format']}  (sampled {plan['sampled']} rows)")
-        width = max((len(c["column"]) for c in plan["columns"]), default=6)
-        for c in plan["columns"]:
-            arrow = "=" if c["field"] == c["column"] else "->"
-            click.echo(f"  {c['column']:<{width}} {arrow} {c['field']:<{width + 3}}"
-                       f"{c['type']:<8} e.g. {c['sample']}")
-        if plan["generated_id"]:
-            click.echo("  (no id column — ids will be generated)")
-        first = next(iter(read_documents(Path(path))), None)
-        if first:
-            click.echo(f"\nfirst document:\n  {json.dumps(first, default=str)[:400]}")
-        return
-
-    spec = cl.load_spec()
-    stats = asyncio.run(
-        indexer.index_file(spec.base_url(), collection, path, threads, batch, commit_within,
-                           engine=spec.engine)
-    )
+    spec = None if dry_run else cl.load_spec()
+    try:
+        if dry_run:
+            _show_mapping(Path(path))
+            return
+        stats = asyncio.run(
+            indexer.index_file(spec.base_url(), collection, path, threads, batch, commit_within,
+                               engine=spec.engine)
+        )
+    except ValueError as e:                    # the file can't be read as it is
+        raise SystemExit(f"searchlab: {Path(path).name}: {e}") from None
     click.echo(stats.summary())
+
+
+def _show_mapping(path: Path) -> None:
+    from .tabular import describe
+
+    plan = describe(path)
+    click.echo(f"format: {plan['format']}  ({plan['rows']:,} rows)")
+    width = max((len(c["column"]) for c in plan["columns"]), default=6)
+    for c in plan["columns"]:
+        arrow = "=" if c["field"] == c["column"] else "->"
+        note = f"  ({c['note']})" if c["note"] else ""
+        click.echo(f"  {c['column']:<{width}} {arrow} {c['field']:<{width + 3}}"
+                   f"{c['type']:<8} e.g. {c['sample']}{note}")
+    if plan["generated_id"]:
+        click.echo("  (no id column — ids will be generated)")
+    first = next(indexer._read_batches(path, batch_size=1), None)
+    if first:
+        click.echo(f"\nfirst document:\n  {json.dumps(first[0], default=str)[:400]}")
 
 
 # ------------------------------------------------------------------- load ---
@@ -532,6 +549,9 @@ def doctor():
     spec_file = cl.WORKDIR / "spec.json"
     if spec_file.exists():
         click.echo(f"[note] existing cluster state in {cl.WORKDIR} — `searchlab status` to inspect")
+    if sw.cluster_left():
+        click.echo("[note] a sweep's cluster is here. If that sweep is no longer running, "
+                   "remove it with `searchlab down --sweep`")
     click.echo("\nall checks passed" if not failures else f"\n{failures} check(s) failed")
     if failures:
         raise SystemExit(1)
@@ -576,14 +596,30 @@ def k8s_cmd(engine, version, nodes, zk_nodes, heap, gc_tune, out):
 @click.option("--out", default=None, help="Report basename (default: YAML's `report`, else 'sweep').")
 def sweep_cmd(sweep_yaml, out):
     """Run one workload across a matrix of cluster configs (fresh cluster per
-    cell) and produce a comparison matrix. Expect minutes per cell."""
+    cell) and produce a comparison matrix. Expect minutes per cell.
+
+    The clusters are the sweep's own, so one you started with `searchlab up`
+    is left alone. Results are saved after every cell."""
     cfg = sw.load_sweep(sweep_yaml)
+    if sw.cluster_left():
+        raise SystemExit("searchlab: a sweep's cluster is here already. If no other sweep is "
+                         "running, remove it with `searchlab down --sweep` and start again")
+
+    def save(results):
+        return sw.save_sweep(results, cfg, out or cfg.get("report", "sweep"))
+
     n = len(sw.cells(cfg))
+    click.echo("A sweep uses its own clusters and leaves yours alone. They share this machine's "
+               "memory and CPU, so for clean numbers stop yours first.")
     click.confirm(f"{n} cell(s) = {n} full cluster up/down cycles. Continue?",
                   abort=True, default=True)
-    results = sw.run_sweep(cfg, log=click.echo)
-    json_path, html_path = sw.save_sweep(results, cfg, out or cfg.get("report", "sweep"))
+    results = sw.run_sweep(cfg, log=click.echo, save=save)
+    json_path, html_path = save(results)
     click.echo(f"\nmatrix written to {json_path} and {html_path}")
+    failed = [r["name"] for r in results if not r["metrics"]]
+    if failed:
+        click.echo(f"{len(failed)} of {n} cell(s) failed: {'; '.join(failed)}")
+        raise SystemExit(1)
 
 
 @main.command("recall")

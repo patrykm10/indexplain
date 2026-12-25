@@ -64,6 +64,30 @@
   each request shown with its parameters, `engine:` checked against the
   running cluster, `cleanup:` steps that run however a lesson ends, and an
   unreachable cluster reported instead of a traceback
+- Fixed (security): any website open in the same browser could press the
+  control panel's buttons, such as deleting a collection. The panel now
+  refuses requests that come from another site or for another host name. A
+  script that calls it has to send `Content-Type: application/json`
+- Fixed (security): a logged query or a document with a double quote in it
+  could run script inside the control panel. Quotes also cut tooltips short
+  and broke filtering by a facet value
+- Fixed: the control panel's two-click delete could act on another collection
+  than the one it named, if the selection moved between the clicks. The same
+  went for removing a replica
+- Fixed: `index` lost data from CSV, TSV and JSON files. Types came from the
+  first 200 rows, a later value that didn't fit was dropped, and codes like
+  007 lost their zeros. The whole file is read first now, and a column gets
+  the narrowest type that keeps every value; the preview says why a column
+  ended up as text. Ids stay text, decimals of more than six digits go to
+  `_d` (a Solr float would round them), and slash dates are read one way per
+  column. A file with more cells than headers, or with two columns of the
+  same name, is refused with the reason
+- Fixed: `sweep` replaced and then deleted a lab cluster that was running. It
+  has its own Docker project, folder and ports now, and `down --sweep` removes
+  what a killed sweep left behind
+- Fixed: one cluster that didn't start ended a whole `sweep` and lost its
+  results. The cell is reported as failed, the others run, and results are
+  saved after each one
 
 ## 0.14.0 — interactive learning
 - `learn`: an interactive lesson engine that teaches against the LIVE

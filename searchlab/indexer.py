@@ -100,6 +100,11 @@ async def index_file(
     engine: str = "solr",
 ) -> IndexStats:
     eng = get_engine(engine)
+    # Reading happens in a thread, because a CSV or JSON file is read whole
+    # before its first batch and a load test may be running on this loop. The
+    # clock starts after that, so docs/s is about indexing.
+    batches = _read_batches(Path(path), batch_size)
+    batch = await asyncio.to_thread(next, batches, None)
     stats = IndexStats()
     queue: asyncio.Queue = asyncio.Queue(maxsize=threads * 2)
 
@@ -111,8 +116,9 @@ async def index_file(
             asyncio.create_task(_worker(f"w{i}", queue, client, make_request, stats))
             for i in range(threads)
         ]
-        for batch in _read_batches(Path(path), batch_size):
+        while batch is not None:
             await queue.put(batch)
+            batch = await asyncio.to_thread(next, batches, None)
         for _ in workers:
             await queue.put(None)
         await queue.join()

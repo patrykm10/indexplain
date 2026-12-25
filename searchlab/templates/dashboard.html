@@ -279,6 +279,11 @@ canvas { width: 100%; height: 150px; display: block;
   font-size: 12px; line-height: 1.55; color: var(--ink); overflow: auto;
   white-space: pre; min-height: 0; }
 .qdsl .desc { padding: 0 14px 12px; margin: 0; color: var(--warn); }
+/* The action strip is at the top of a page the query builder sits 13,000px
+   below, so a failure reported only up there reads as nothing happening.
+   These say it next to the button that was pressed. */
+.qfail { color: var(--crit); }
+.qfail::before { content: "!\00a0\00a0"; font-weight: 700; }
 /* per-replica segment detail, expanded under its topology row */
 .segbtn { background: none; border: none; padding: 0; cursor: pointer;
   font: inherit; color: var(--ink); border-bottom: 1px dotted var(--line); }
@@ -1748,7 +1753,11 @@ function coll() { return $("ctl-coll").value; }
 
 /* ---------- controls wiring ---------- */
 
-$("ctl-coll").addEventListener("change", () => { loadTuning(coll()); loadFields(coll()); });
+$("ctl-coll").addEventListener("change", () => {
+  disarm();
+  loadTuning(coll());
+  loadFields(coll());
+});
 
 $("ctl-rps").addEventListener("pointerdown", () => dragging = true);
 $("ctl-rps").addEventListener("pointerup", () => dragging = false);
@@ -1794,14 +1803,21 @@ $("btn-index").addEventListener("click", async () => {
 });
 
 $("btn-preview").addEventListener("click", async () => {
-  const out = await post("/api/index/preview", { path: $("ctl-path").value.trim() });
   const el = $("file-preview");
-  if (!out.ok) { el.innerHTML = ""; return; }
+  el.classList.remove("qfail");
+  el.textContent = "Reading the file…";
+  const out = await post("/api/index/preview", { path: $("ctl-path").value.trim() });
+  if (!out.ok) {
+    // the action list is out of view from here, so say it under the path too
+    el.classList.add("qfail");
+    el.textContent = out.error || "The file could not be read.";
+    return;
+  }
   const rows = out.columns.map(c =>
-    `<div><b>${esc(c.column)}</b> → <span style="color:var(--cobalt)">${esc(c.field)}</span> <span style="color:var(--faint)">${esc(c.type)}</span></div>`).join("");
+    `<div><b>${esc(c.column)}</b> → <span style="color:var(--cobalt)">${esc(c.field)}</span> <span style="color:var(--faint)">${esc(c.type)}${c.note ? " · " + esc(c.note) : ""}</span></div>`).join("");
   el.innerHTML = `<div style="margin:10px 0; font-family:var(--mono); font-size:11px">
     <div style="color:var(--faint); margin-bottom:5px">${esc(out.format)} ·
-      ${out.columns.length} columns${out.generated_id ? " · ids will be generated" : ""}</div>
+      ${out.rows.toLocaleString()} rows · ${out.columns.length} columns${out.generated_id ? " · ids will be generated" : ""}</div>
     ${rows}</div>`;
   showStrip(`Read ${out.columns.length} columns from the file — ready to index.`, false);
 });
@@ -1832,40 +1848,47 @@ $("btn-createcoll").addEventListener("click", async () => {
 });
 
 /* Destructive buttons take two clicks: the first arms and relabels, the
-   second acts. Arming lapses after 4s so it can't sit primed unnoticed. */
+   second acts. Arming lapses after 4s so it can't sit primed unnoticed.
+
+   The first click also fixes which collection is meant. The selection can move
+   before the second one, even by itself (a collection that was just created
+   selects itself), and the button must only ever act on the name it shows. */
+let disarm = () => {};       // puts the armed button back; one is armed at a time
+
 function armConfirm(btn, label, armedLabel, onConfirm) {
+  let target = null;
   btn.addEventListener("click", async () => {
-    if (!coll()) { showStrip("No collection selected.", true); return; }
-    const disarm = () => {
-      btn.dataset.armed = "0";
+    const name = coll();
+    if (!name) { showStrip("No collection selected.", true); return; }
+    const confirmed = target === name;
+    disarm();
+    if (confirmed) { await onConfirm(name); return; }
+    target = name;
+    btn.classList.add("danger-armed");
+    btn.textContent = armedLabel(name);
+    const lapse = setTimeout(() => disarm(), 4000);
+    disarm = () => {
+      clearTimeout(lapse);
+      target = null;
       btn.classList.remove("danger-armed");
       btn.textContent = label;
+      disarm = () => {};
     };
-    if (btn.dataset.armed !== "1") {
-      btn.dataset.armed = "1";
-      btn.classList.add("danger-armed");
-      btn.textContent = armedLabel();
-      setTimeout(disarm, 4000);
-      return;
-    }
-    disarm();
-    await onConfirm();
   });
 }
 
 armConfirm($("btn-delcoll"), "Delete selected collection…",
-  () => "Click again to delete “" + coll() + "”",
-  async () => {
-    const name = coll();
+  name => "Click again to delete “" + name + "”",
+  async name => {
     const out = await post("/api/collection/delete", { collection: name });
     if (out.ok) showStrip("Deleting collection “" + name + "”…", false);
     poll();
   });
 
 armConfirm($("btn-purge"), "Delete all documents…",
-  () => "Click again to empty “" + coll() + "”",
-  async () => {
-    const out = await post("/api/purge", { collection: coll() });
+  name => "Click again to empty “" + name + "”",
+  async name => {
+    const out = await post("/api/purge", { collection: name });
     if (out.ok) showStrip("Deleting all documents…", false);
     poll();
   });
@@ -1935,7 +1958,12 @@ function renderControls(a) {
   mergeServerActions(a.action_log);
 }
 
-function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+/* Safe as text and inside a quoted attribute. The quotes matter: titles and
+   values hold logged queries and documents, which other people wrote. */
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
 
 /* ---------- tuning knobs ---------- */
 let knobsFor = null;          // collection the knob panel was built for
@@ -3409,10 +3437,15 @@ $("btn-addfacet").addEventListener("click", () => {
 $("btn-runquery").addEventListener("click", async () => {
   const body = queryBody();
   body.explain = $("q-explain").checked;
+  $("q-summary").classList.remove("qfail");
   $("q-summary").textContent = "running…";
   const out = await post("/api/query", body);
   if (!out.ok) {
-    $("q-summary").textContent = "";
+    // Blanking this was the whole failure report: "running…" flashed and the
+    // reason went to the strip at the top of the page, out of sight. Say it
+    // here, where the button is.
+    $("q-summary").classList.add("qfail");
+    $("q-summary").textContent = out.error || "The query did not run.";
     $("q-facets").innerHTML = "";
     $("q-results").innerHTML = "";
     // keep the URL visible on failure — it's how you debug the query
@@ -3575,7 +3608,13 @@ $("btn-queryload").addEventListener("click", async () => {
   const body = queryBody();
   const out = await post("/api/load/start",
     { collection: coll(), rps: Number($("q-load-rps").value), query: body });
-  if (!out.ok) return;
+  $("q-load-note").classList.remove("qfail");
+  if (!out.ok) {
+    // same reason as the query button: this note is the only feedback in view
+    $("q-load-note").classList.add("qfail");
+    $("q-load-note").textContent = out.error || "The load test did not start.";
+    return;
+  }
   // An identical query every time is served from queryResultCache after the
   // first hit, so the numbers look far better than reality. The load
   // generator substitutes {RAND_WORD} / {RAND_INT:a:b} per request — say so.
@@ -3597,6 +3636,7 @@ function panel(title, open, html) {
 }
 
 function renderQueryResult(out) {
+  $("q-summary").classList.remove("qfail");
   $("q-summary").textContent =
     `${Number(out.num_found).toLocaleString()} hits · ${out.qtime} ms`;
 
@@ -3628,9 +3668,11 @@ function renderQueryResult(out) {
         `<span class="fbucket" style="cursor:default">${esc(k)}
           <b>${num(v)}</b></span>`).join("") + `</div>`;
   }).join("");
-  for (const b of $("q-facets").querySelectorAll(".fbucket")) {
+  for (const b of $("q-facets").querySelectorAll(".fbucket[data-field]")) {
     b.addEventListener("click", () => {
-      const clause = `${b.dataset.field}:"${b.dataset.value}"`;
+      // inside a quoted phrase, a quote or a backslash needs one of its own
+      const value = b.dataset.value.replace(/["\\]/g, "\\$&");
+      const clause = `${b.dataset.field}:"${value}"`;
       const cur = $("q-fq").value.split("\n").map(s => s.trim()).filter(Boolean);
       if (!cur.includes(clause)) cur.push(clause);
       $("q-fq").value = cur.join("\n");
@@ -4187,8 +4229,8 @@ $("btn-wp-merge").addEventListener("click", wpForceMerge);
 $("btn-wp-reset").addEventListener("click", wpReset);
 
 /* ---------- schema explorer ---------- */
-// schema values land in attributes, and the page's esc() leaves quotes alone
-const sxe = s => esc(s).replace(/"/g, "&quot;").replace(/>/g, "&gt;");
+// the schema and config explorers show XML, where > is escaped as well
+const sxe = s => esc(s).replace(/>/g, "&gt;");
 
 const SX_DOC = "https://solr.apache.org/guide/solr/latest/";
 
@@ -5578,8 +5620,9 @@ function coreDocs(coreName) {
 
 async function pollTopology() {
   if (demo || !coll()) return;
+  const shown = coll();        // the table stays up for a moment after the selection moves
   try {
-    const r = await fetch("/api/topology?collection=" + encodeURIComponent(coll()));
+    const r = await fetch("/api/topology?collection=" + encodeURIComponent(shown));
     const out = await r.json();
     if (!out.ok) { $("topo-section").style.display = "none"; return; }
     $("topo-section").style.display = "block";
@@ -5632,7 +5675,7 @@ async function pollTopology() {
     for (const b of $("topo").querySelectorAll(".xbtn")) {
       b.addEventListener("click", async () => {
         const out = await post("/api/replica/remove",
-          { collection: coll(), shard: b.dataset.shard, replica: b.dataset.replica });
+          { collection: shown, shard: b.dataset.shard, replica: b.dataset.replica });
         if (out.ok) showStrip("Removing replica " + b.dataset.replica + "…", false);
         setTimeout(pollTopology, 1500);
       });
@@ -5746,6 +5789,7 @@ function render(snap) {
   if (pendingSelect && colls.includes(pendingSelect)) {
     sel.value = pendingSelect; pendingSelect = null;
   }
+  if (sel.value !== cur) disarm();
   if (sel.value && sel.value !== knobsFor) loadTuning(sel.value);
   if (sel.value && sel.value !== fieldsFor) loadFields(sel.value);
 
@@ -5940,8 +5984,8 @@ function renderLog() {
   }
   const slice = logLines.slice(Math.max(0, idx - LOG_ROWS + 1), idx + 1);
   $("log").innerHTML = slice.map(([, line, event]) => {
-    const full = line.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-    const short = condense(line).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const full = esc(line);
+    const short = esc(condense(line));
     // Every line gets a leading chip so none look orphaned: the recognized
     // event where we have one, otherwise just the log level.
     const lvl = (line.match(/\b(WARN|ERROR|INFO)\b/) || [, "info"])[1].toLowerCase();
