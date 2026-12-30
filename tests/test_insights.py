@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from searchlab.insights import InsightsEngine
+from indexplain.insights import InsightsEngine
 
 
 def _node(heap_used=200, heap_max=1024, ts=1000.0, gc_time=100, commits=2,

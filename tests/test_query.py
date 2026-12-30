@@ -7,8 +7,8 @@ import asyncio
 import pytest
 from aiohttp import web
 
-from searchlab.cluster import ClusterSpec
-from searchlab.query import build_params, list_fields, run_query
+from indexplain.cluster import ClusterSpec
+from indexplain.query import build_params, list_fields, run_query
 
 
 # ------------------------------------------------------------ build_params ---
@@ -182,7 +182,7 @@ async def test_explain_returns_timing_sorted_by_cost(mock_solr):
 def test_built_query_becomes_a_load_test_template():
     """A query built in the UI should drive the load generator directly,
     without round-tripping through a YAML file."""
-    from searchlab.actions import ActionRunner
+    from indexplain.actions import ActionRunner
 
     runner = ActionRunner(ClusterSpec())
     captured = {}
@@ -202,7 +202,7 @@ def test_built_query_becomes_a_load_test_template():
 
 
 def test_invalid_built_query_is_rejected_before_starting_load():
-    from searchlab.actions import ActionRunner
+    from indexplain.actions import ActionRunner
 
     runner = ActionRunner(ClusterSpec())
     out = runner.start_load("products", 25, {"parser": "nonsense"})

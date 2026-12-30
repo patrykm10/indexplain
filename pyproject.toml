@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "searchlab"
+name = "indexplain"
 version = "0.14.0"
 description = "Spin up disposable SolrCloud clusters, generate synthetic data, and run open-loop load tests. For learning Solr and reproducing performance issues."
 readme = "README.md"
@@ -22,13 +22,13 @@ recall = ["numpy>=1.24"]
 embed = ["fastembed>=0.4"]
 
 [project.scripts]
-searchlab = "searchlab.cli:main"
+indexplain = "indexplain.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["searchlab*"]
+include = ["indexplain*"]
 
 [tool.setuptools.package-data]
-searchlab = ["templates/*.j2", "templates/*.html", "lessons/*.yaml"]
+indexplain = ["templates/*.j2", "templates/*.html", "lessons/*.yaml"]
 
 [tool.ruff]
 line-length = 100

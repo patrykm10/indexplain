@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from searchlab.explain import explain_report, format_explain, format_timing
-from searchlab.learn import (builtin_lessons, check_condition, dig, load_lesson, render,
+from indexplain.explain import explain_report, format_explain, format_timing
+from indexplain.learn import (builtin_lessons, check_condition, dig, load_lesson, render,
                              run_lesson)
 
 # -------------------------------------------------------------- conditions ---

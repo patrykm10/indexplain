@@ -11,8 +11,8 @@ import asyncio
 import pytest
 from aiohttp import web
 
-from searchlab.cluster import ClusterSpec
-from searchlab import query_os, tuning_os
+from indexplain.cluster import ClusterSpec
+from indexplain import query_os, tuning_os
 
 
 class StubEmbedder:
@@ -296,7 +296,7 @@ async def mock_shards(aiohttp_server):
 
 
 async def test_topology_maps_primaries_and_replicas_onto_the_solr_shape(mock_shards):
-    from searchlab.topology_os import index_topology
+    from indexplain.topology_os import index_topology
 
     spec = ClusterSpec(base_port=mock_shards.port, engine="opensearch")
     out = await asyncio.to_thread(index_topology, spec, "products")
@@ -311,7 +311,7 @@ async def test_topology_maps_primaries_and_replicas_onto_the_solr_shape(mock_sha
 
 
 async def test_topology_translates_states_into_the_vocabulary_the_ui_colours(mock_shards):
-    from searchlab.topology_os import index_topology
+    from indexplain.topology_os import index_topology
 
     spec = ClusterSpec(base_port=mock_shards.port, engine="opensearch")
     out = await asyncio.to_thread(index_topology, spec, "products")
@@ -330,7 +330,7 @@ async def test_topology_translates_states_into_the_vocabulary_the_ui_colours(moc
 async def test_only_the_primary_offers_segments(mock_shards):
     """A replica's segments are the primary's; giving it a button would
     show one thing while labelling it another."""
-    from searchlab.topology_os import index_topology
+    from indexplain.topology_os import index_topology
 
     spec = ClusterSpec(base_port=mock_shards.port, engine="opensearch")
     out = await asyncio.to_thread(index_topology, spec, "products")
@@ -341,7 +341,7 @@ async def test_only_the_primary_offers_segments(mock_shards):
 
 
 async def test_topology_renders_read_only_because_os_places_copies_itself(mock_shards):
-    from searchlab.topology_os import index_topology
+    from indexplain.topology_os import index_topology
 
     spec = ClusterSpec(base_port=mock_shards.port, engine="opensearch")
     out = await asyncio.to_thread(index_topology, spec, "products")
@@ -352,7 +352,7 @@ async def test_topology_renders_read_only_because_os_places_copies_itself(mock_s
 # ------------------------------------------------------------- segments ---
 
 async def test_segments_count_primaries_once_not_once_per_copy(mock_shards):
-    from searchlab.segments_os import index_segments
+    from indexplain.segments_os import index_segments
 
     spec = ClusterSpec(base_port=mock_shards.port, engine="opensearch")
     out = await asyncio.to_thread(index_segments, spec, "products")
@@ -368,7 +368,7 @@ async def test_segments_report_committed_and_searchable_independently(mock_shard
     """The state pair is the whole "I indexed it, where is it?" question:
     searchable-but-uncommitted lives in memory, committed-but-unsearchable
     is on disk waiting for a refresh."""
-    from searchlab.segments_os import index_segments
+    from indexplain.segments_os import index_segments
 
     spec = ClusterSpec(base_port=mock_shards.port, engine="opensearch")
     out = await asyncio.to_thread(index_segments, spec, "products")
@@ -378,7 +378,7 @@ async def test_segments_report_committed_and_searchable_independently(mock_shard
 
 
 async def test_segments_can_be_narrowed_to_one_shard(mock_shards):
-    from searchlab.segments_os import index_segments
+    from indexplain.segments_os import index_segments
 
     spec = ClusterSpec(base_port=mock_shards.port, engine="opensearch")
     out = await asyncio.to_thread(index_segments, spec, "products", "1")
@@ -395,7 +395,7 @@ async def test_segments_can_be_narrowed_to_one_shard(mock_shards):
 
 
 async def test_deleted_documents_are_reported_as_a_share_of_the_segment(mock_shards):
-    from searchlab.segments_os import index_segments
+    from indexplain.segments_os import index_segments
 
     spec = ClusterSpec(base_port=mock_shards.port, engine="opensearch")
     out = await asyncio.to_thread(index_segments, spec, "products")
@@ -411,7 +411,7 @@ async def test_commit_refreshes_and_flushes_because_os_splits_them(aiohttp_serve
     """Solr's hard commit makes documents searchable *and* durable. OS needs
     both calls to match: refreshing alone is a soft commit, which would
     leave every segment reading as searchable-but-uncommitted forever."""
-    from searchlab.cluster import commit
+    from indexplain.cluster import commit
 
     called = []
 
@@ -518,7 +518,7 @@ async def test_enabling_vectors_closes_and_reopens_because_knn_is_static(mock_ve
     """index.knn cannot be set on an open index, so an index that was not
     built for vectors has to go down briefly. The caller is told, because
     on a real cluster that is an outage to plan for."""
-    from searchlab.vectorize_os import embed_existing_docs
+    from indexplain.vectorize_os import embed_existing_docs
 
     spec = ClusterSpec(base_port=mock_vec.port, engine="opensearch")
     n, reopened = await asyncio.to_thread(
@@ -531,7 +531,7 @@ async def test_enabling_vectors_closes_and_reopens_because_knn_is_static(mock_ve
 
 
 async def test_an_index_already_built_for_vectors_stays_up(mock_vec):
-    from searchlab.vectorize_os import embed_existing_docs
+    from indexplain.vectorize_os import embed_existing_docs
 
     mock_vec.state["knn"] = True
     spec = ClusterSpec(base_port=mock_vec.port, engine="opensearch")
@@ -545,7 +545,7 @@ async def test_an_index_already_built_for_vectors_stays_up(mock_vec):
 async def test_the_index_is_reopened_even_when_the_setting_fails(aiohttp_server):
     """Leaving an index closed would take every query down with it, so the
     reopen has to happen on the failure path too."""
-    from searchlab.vectorize_os import enable_knn
+    from indexplain.vectorize_os import enable_knn
 
     state = {"opened": 0}
 
@@ -577,7 +577,7 @@ async def test_vectors_are_written_as_partial_updates_not_replacements(mock_vec)
     action would blank the rest of the document."""
     import json
 
-    from searchlab.vectorize_os import embed_existing_docs
+    from indexplain.vectorize_os import embed_existing_docs
 
     spec = ClusterSpec(base_port=mock_vec.port, engine="opensearch")
     await asyncio.to_thread(
@@ -593,7 +593,7 @@ async def test_vectors_are_written_as_partial_updates_not_replacements(mock_vec)
 
 async def test_the_scroll_context_is_released(mock_vec):
     """A leaked scroll holds heap on every shard until it times out."""
-    from searchlab.vectorize_os import embed_existing_docs
+    from indexplain.vectorize_os import embed_existing_docs
 
     spec = ClusterSpec(base_port=mock_vec.port, engine="opensearch")
     await asyncio.to_thread(
@@ -602,7 +602,7 @@ async def test_the_scroll_context_is_released(mock_vec):
 
 
 async def test_vectors_are_made_searchable_and_durable(mock_vec):
-    from searchlab.vectorize_os import embed_existing_docs
+    from indexplain.vectorize_os import embed_existing_docs
 
     spec = ClusterSpec(base_port=mock_vec.port, engine="opensearch")
     await asyncio.to_thread(
@@ -614,7 +614,7 @@ async def test_a_dimension_mismatch_is_explained_before_anything_is_written(mock
     """Writing the wrong width fails per-document, deep inside a bulk
     response. Catching it up front is the difference between a sentence and
     a wall of Java."""
-    from searchlab.vectorize_os import ensure_vector_field
+    from indexplain.vectorize_os import ensure_vector_field
 
     mock_vec.state["knn"] = True
     mock_vec.state["props"] = {"vec": {"type": "knn_vector", "dimension": 384}}
@@ -629,7 +629,7 @@ async def test_a_dimension_mismatch_is_explained_before_anything_is_written(mock
 def test_a_bulk_error_surfaces_the_real_reason():
     """A bulk response is 200 even when every item failed; the reason is
     per-item, and the useful part is nested under caused_by."""
-    from searchlab import vectorize_os
+    from indexplain import vectorize_os
 
     body = {"errors": True, "items": [{"update": {
         "error": {"reason": "failed to parse",
@@ -642,7 +642,7 @@ def test_a_bulk_error_surfaces_the_real_reason():
 def test_split_targets_are_only_the_multiples_the_api_accepts():
     """The API requires the source count to be a factor of the target, so
     offering anything else just produces a rejection to read."""
-    from searchlab.topology_os import split_targets
+    from indexplain.topology_os import split_targets
 
     assert split_targets(2)[:4] == [4, 6, 8, 10]
     assert split_targets(3)[:3] == [6, 9, 12]
@@ -683,7 +683,7 @@ async def mock_split(aiohttp_server):
 
 
 async def test_split_blocks_writes_first_because_the_api_demands_it(mock_split):
-    from searchlab.topology_os import split_index
+    from indexplain.topology_os import split_index
 
     spec = ClusterSpec(base_port=mock_split.port, engine="opensearch")
     out = await asyncio.to_thread(split_index, spec, "idx", 4)
@@ -698,7 +698,7 @@ async def test_split_blocks_writes_first_because_the_api_demands_it(mock_split):
 async def test_a_non_multiple_is_refused_before_the_index_goes_read_only(mock_split):
     """Blocking writes and *then* failing would leave the index unable to
     take writes for no reason at all."""
-    from searchlab.topology_os import split_index
+    from indexplain.topology_os import split_index
 
     spec = ClusterSpec(base_port=mock_split.port, engine="opensearch")
     with pytest.raises(ValueError, match="multiple of 2"):
@@ -707,7 +707,7 @@ async def test_a_non_multiple_is_refused_before_the_index_goes_read_only(mock_sp
 
 
 async def test_splitting_to_the_same_or_fewer_shards_is_refused(mock_split):
-    from searchlab.topology_os import split_index
+    from indexplain.topology_os import split_index
 
     spec = ClusterSpec(base_port=mock_split.port, engine="opensearch")
     with pytest.raises(ValueError, match="already has 2 shards"):
@@ -719,7 +719,7 @@ async def test_a_failed_split_says_the_index_is_now_read_only(mock_split):
     """By the time the split is attempted the writes are already blocked.
     Reporting only the API's reason would leave the user with an index that
     quietly stopped accepting writes."""
-    from searchlab.topology_os import split_index
+    from indexplain.topology_os import split_index
 
     mock_split.state["fail"] = True
     spec = ClusterSpec(base_port=mock_split.port, engine="opensearch")
@@ -732,7 +732,7 @@ async def test_a_failed_split_says_the_index_is_now_read_only(mock_split):
 
 
 async def test_topology_offers_split_targets_for_its_current_shard_count(mock_shards):
-    from searchlab.topology_os import index_topology
+    from indexplain.topology_os import index_topology
 
     spec = ClusterSpec(base_port=mock_shards.port, engine="opensearch")
     out = await asyncio.to_thread(index_topology, spec, "products")

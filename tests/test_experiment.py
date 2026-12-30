@@ -7,9 +7,9 @@ import random
 
 import pytest
 
-import searchlab.experiment as xp
-from searchlab.cluster import ClusterSpec
-from searchlab.loadtest import RequestRecord
+import indexplain.experiment as xp
+from indexplain.cluster import ClusterSpec
+from indexplain.loadtest import RequestRecord
 
 # ---------------------------------------------------------------- verdict ---
 
@@ -100,7 +100,7 @@ def fake_cluster(monkeypatch):
                         lambda spec, coll: {"values": dict(state), "registry": {}})
     monkeypatch.setattr(xp.tuning, "read_tuning", lambda spec, coll: dict(state))
     monkeypatch.setattr(xp, "_reload", lambda spec, coll: calls.append(("reload",)))
-    monkeypatch.setattr(xp, "_sharing", lambda spec, coll: ("searchlab", ["other"]))
+    monkeypatch.setattr(xp, "_sharing", lambda spec, coll: ("indexplain", ["other"]))
 
     def fake_set(spec, coll, knob, value):
         calls.append(("set", value))

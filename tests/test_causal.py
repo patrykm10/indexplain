@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from searchlab.causal import CausalTimeline, classify_log_event
+from indexplain.causal import CausalTimeline, classify_log_event
 
 
 def _node(gc_ms: float, ts: float, util=0.1, queued=0):

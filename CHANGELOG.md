@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Searchlab is now Indexplain
+- The project, the Python package and the command are now called
+  **indexplain**. `searchlab <command>` becomes `indexplain <command>`, with
+  the same options. There is no `searchlab` alias
+- **Take running clusters down with `searchlab down` before you switch.** State
+  moved from `./.searchlab/` to `./.indexplain/` and containers are now named
+  `indexplain-*`, so the new command does not see an old cluster. If you have
+  already switched, `docker compose -p searchlab down` removes one
+- `$SEARCHLAB_SCENARIOS` is now `$INDEXPLAIN_SCENARIOS`, and the lab configset
+  and its Solr properties are `indexplain` and `${indexplain.*}`. The control
+  panel forgets its saved theme, hover-help and collapsed-panel choices once
+- Older entries below keep the name the project had at the time
+
 ## Unreleased — look inside
 - Control panel: **write path** explorer — one document from analyzer to
   buffer to segment to merge, each stage confirmed against the live cluster
@@ -21,7 +34,7 @@
   schema change that breaks the next write, and why deleting everything
   doesn't fix it), and **scoring** (BM25's three levers on five documents,
   ending with the learner re-ranking one), and **caching** (which cache
-  answers which request, read from Solr's own counters). `searchlab learn`
+  answers which request, read from Solr's own counters). `indexplain learn`
   lists all eight as a course
 - `explain` no longer names the `debug` component "your optimization
   target": it only runs because the report asked for it. It's set aside

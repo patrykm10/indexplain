@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from searchlab.actions import DOC_PRESETS, FALLBACK_PROFILE, ActionRunner
-from searchlab.cluster import ClusterSpec
-from searchlab.datagen import generate, load_profile
+from indexplain.actions import DOC_PRESETS, FALLBACK_PROFILE, ActionRunner
+from indexplain.cluster import ClusterSpec
+from indexplain.datagen import generate, load_profile
 
 
 # ------------------------------------------------------------- presets ---

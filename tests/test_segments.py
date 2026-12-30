@@ -7,7 +7,7 @@ import asyncio
 import pytest
 from aiohttp import web
 
-from searchlab.metrics import snapshot_node_solr
+from indexplain.metrics import snapshot_node_solr
 
 
 @pytest.fixture

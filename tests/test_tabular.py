@@ -12,10 +12,10 @@ import httpx
 import pytest
 from click.testing import CliRunner
 
-from searchlab import indexer
-from searchlab.cli import main
-from searchlab.indexer import _read_batches
-from searchlab.tabular import describe, read_documents, sniff_format
+from indexplain import indexer
+from indexplain.cli import main
+from indexplain.indexer import _read_batches
+from indexplain.tabular import describe, read_documents, sniff_format
 
 CATALOG = (
     "sku,product name,description,price,stock,in_stock,released\n"
@@ -287,7 +287,7 @@ def test_the_command_line_names_the_problem_in_a_file(tmp_path):
     p.write_text("id,name\n1,big, red\n")
     out = CliRunner().invoke(main, ["index", "--collection", "c", "--file", str(p), "--dry-run"])
     assert out.exit_code != 0
-    assert str(out.exception).startswith("searchlab: d.csv: line 2 has more cells")
+    assert str(out.exception).startswith("indexplain: d.csv: line 2 has more cells")
 
 
 async def test_reading_a_file_leaves_the_event_loop_free(tmp_path, monkeypatch, catalog):

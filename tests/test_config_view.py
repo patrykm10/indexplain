@@ -9,11 +9,11 @@ from pathlib import Path
 import pytest
 from aiohttp import web
 
-from searchlab.cluster import ClusterSpec
-from searchlab.config_view import (EDITABLE, USER_PROPS, _coerce, config_command,
+from indexplain.cluster import ClusterSpec
+from indexplain.config_view import (EDITABLE, USER_PROPS, _coerce, config_command,
                                    read_config)
 
-HTML = (Path(__file__).parent.parent / "searchlab" / "templates" / "dashboard.html").read_text()
+HTML = (Path(__file__).parent.parent / "indexplain" / "templates" / "dashboard.html").read_text()
 
 CONFIG = {"config": {
     "znodeVersion": 3,
@@ -45,14 +45,14 @@ def solr_app(configset: str, overlay: dict):
 
 
 async def test_overlay_and_user_properties_are_reported(aiohttp_server):
-    server = await aiohttp_server(solr_app("searchlab", {
+    server = await aiohttp_server(solr_app("indexplain", {
         "props": {"updateHandler": {"autoSoftCommit": {"maxTime": 7000}, "autoCommit": {}}},
-        "userProps": {"searchlab.ramBufferMB": 32}}))
+        "userProps": {"indexplain.ramBufferMB": 32}}))
     c = await asyncio.to_thread(read_config, ClusterSpec(base_port=server.port), "products")
     # empty containers left behind by unset-property are not values
     assert c["overlay"] == ["updateHandler.autoSoftCommit.maxTime"]
     assert c["lab_props"]["indexConfig.ramBufferSizeMB"] == {
-        "prop": "searchlab.ramBufferMB", "file_default": 100, "set": True, "value": 32}
+        "prop": "indexplain.ramBufferMB", "file_default": 100, "set": True, "value": 32}
     assert c["lab_props"]["indexConfig.mergePolicyFactory.segmentsPerTier"]["set"] is False
     assert "znodeVersion" not in c["config"]
     assert c["shared_with"] == ["other"]
@@ -78,9 +78,9 @@ def test_values_are_typed_like_the_ones_they_replace():
 def test_lab_settings_go_through_user_properties():
     spec = ClusterSpec()
     assert config_command(spec, "c", "indexConfig.ramBufferSizeMB", "32", reset=False) == {
-        "set-user-property": {"searchlab.ramBufferMB": 32}}
+        "set-user-property": {"indexplain.ramBufferMB": 32}}
     assert config_command(spec, "c", "indexConfig.ramBufferSizeMB", None, reset=True) == {
-        "unset-user-property": "searchlab.ramBufferMB"}
+        "unset-user-property": "indexplain.ramBufferMB"}
 
 
 def test_reset_removes_the_overlay_entry():

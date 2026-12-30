@@ -10,11 +10,11 @@ import pytest
 from aiohttp import web
 from click.testing import CliRunner
 
-from searchlab.cli import main
-from searchlab.cluster import ClusterSpec
-from searchlab.dashboard import _DemoState
-from searchlab.loadtest import RequestRecord, histogram, run_load, save_report
-from searchlab.schema import apply_schema, fields_from_profile
+from indexplain.cli import main
+from indexplain.cluster import ClusterSpec
+from indexplain.dashboard import _DemoState
+from indexplain.loadtest import RequestRecord, histogram, run_load, save_report
+from indexplain.schema import apply_schema, fields_from_profile
 
 # ----------------------------------------------------------------- schema ---
 

@@ -10,11 +10,11 @@ import pytest
 import yaml
 from aiohttp import web
 
-from searchlab.chaos import _container
-from searchlab.cluster import ClusterSpec, render_compose
-from searchlab.engines import get_engine
-from searchlab.indexer import index_file
-from searchlab.loadtest import QueryPicker, run_load
+from indexplain.chaos import _container
+from indexplain.cluster import ClusterSpec, render_compose
+from indexplain.engines import get_engine
+from indexplain.indexer import index_file
+from indexplain.loadtest import QueryPicker, run_load
 
 
 def test_engine_aliases_and_unknown():
@@ -86,10 +86,10 @@ def test_recursive_body_substitution():
 
 def test_chaos_node_names_per_engine():
     solr_spec = ClusterSpec(solr_nodes=2, zk_nodes=1)
-    assert _container(solr_spec, "2") == "searchlab-solr2"
-    assert _container(solr_spec, "zk1") == "searchlab-zk1"
+    assert _container(solr_spec, "2") == "indexplain-solr2"
+    assert _container(solr_spec, "zk1") == "indexplain-zk1"
     es_spec = ClusterSpec(engine="elasticsearch", solr_nodes=2)
-    assert _container(es_spec, "2") == "searchlab-es2"
+    assert _container(es_spec, "2") == "indexplain-es2"
     with pytest.raises(SystemExit):
         _container(es_spec, "zk1")  # no ZooKeeper in the ES world
 
@@ -200,7 +200,7 @@ class _CannedClient:
 @pytest.fixture
 def canned_stats(monkeypatch):
     """Drive snapshot_node with a fake clock and fake search counters."""
-    from searchlab import engines
+    from indexplain import engines
 
     engines._SEARCH_SAMPLES.clear()
     clock = {"t": 1000.0}
@@ -255,7 +255,7 @@ def test_es_counter_reset_does_not_spike(canned_stats):
 def test_shipped_es_queries_load():
     from pathlib import Path
 
-    from searchlab.loadtest import load_queries
+    from indexplain.loadtest import load_queries
     templates = load_queries(Path(__file__).parent.parent / "queries" / "es-default.yaml")
     assert any("body" in t for t in templates)
 
@@ -263,7 +263,7 @@ def test_shipped_es_queries_load():
 # ------------------------------------------------- ES schema + slow logs ---
 
 def test_es_mappings_from_profile():
-    from searchlab.schema import mappings_from_profile
+    from indexplain.schema import mappings_from_profile
     profile = {"fields": {
         "id": {"type": "id"},
         "body_t": {"type": "text"},
@@ -296,7 +296,7 @@ JSON_SLOWLOG = """\
 
 
 def test_parse_classic_slowlog(tmp_path):
-    from searchlab.replay import parse_log
+    from indexplain.replay import parse_log
     p = tmp_path / "slow.log"
     p.write_text(CLASSIC_SLOWLOG)
     entries = parse_log(p, engine="elasticsearch")
@@ -308,7 +308,7 @@ def test_parse_classic_slowlog(tmp_path):
 
 
 def test_parse_json_slowlog(tmp_path):
-    from searchlab.replay import parse_log
+    from indexplain.replay import parse_log
     p = tmp_path / "slow.json.log"
     p.write_text(JSON_SLOWLOG)
     entries = parse_log(p, engine="opensearch")
@@ -318,7 +318,7 @@ def test_parse_json_slowlog(tmp_path):
 
 
 async def test_replay_slowlog_against_mock_es(mock_es, tmp_path):
-    from searchlab.replay import parse_log, replay
+    from indexplain.replay import parse_log, replay
     p = tmp_path / "slow.log"
     p.write_text(CLASSIC_SLOWLOG)
     entries = parse_log(p, engine="elasticsearch")

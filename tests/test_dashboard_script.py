@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-PAGE = (Path(__file__).parent.parent / "searchlab" / "templates"
+PAGE = (Path(__file__).parent.parent / "indexplain" / "templates"
         / "dashboard.html").read_text()
 
 needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="Node isn't installed")
@@ -88,7 +88,7 @@ def test_text_cannot_leave_the_attribute_it_is_put_in(text):
 
 @needs_node
 def test_a_logged_query_stays_inside_its_tooltip():
-    line = 'searchlab-solr1 | INFO params={q=x" onmouseover="alert(1)} hits=0'
+    line = 'indexplain-solr1 | INFO params={q=x" onmouseover="alert(1)} hits=0'
     html = run(BROWSER + function("esc") + function("condense") + function("renderLog") + f"""
         const LOG_ROWS = 4, logLines = [[1, {json.dumps(line)}, null]];
         let logAnchor = null;

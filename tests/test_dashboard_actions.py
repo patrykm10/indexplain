@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from aiohttp import web
 
-from searchlab.cluster import (
+from indexplain.cluster import (
     ClusterSpec,
     commit,
     delete_all_docs,
@@ -22,9 +22,9 @@ from searchlab.cluster import (
     optimize,
     reload_collection,
 )
-from searchlab.dashboard import make_handler
-from searchlab.loadtest import LoadControl, run_load
-from searchlab.logstream import LogStream
+from indexplain.dashboard import make_handler
+from indexplain.loadtest import LoadControl, run_load
+from indexplain.logstream import LogStream
 
 
 # ------------------------------------------------------------ LoadControl ---
@@ -157,7 +157,7 @@ async def test_reload_raises_on_reported_failure(aiohttp_server):
 
 def test_maintenance_jobs_are_serialised():
     """Expunging while a merge rewrites the same segments only slows both."""
-    from searchlab.actions import ActionRunner
+    from indexplain.actions import ActionRunner
 
     runner = ActionRunner(ClusterSpec())
     runner._maint_busy = True
@@ -169,8 +169,8 @@ def test_maintenance_jobs_are_serialised():
 
 
 def test_purge_refuses_while_load_test_hits_that_collection():
-    from searchlab.actions import ActionRunner
-    from searchlab.loadtest import LoadControl
+    from indexplain.actions import ActionRunner
+    from indexplain.loadtest import LoadControl
 
     runner = ActionRunner(ClusterSpec())
     runner._control = LoadControl(rps=10)
@@ -378,7 +378,7 @@ def test_the_panel_cannot_be_shown_inside_another_page(demo_server):
 def lesson_server(monkeypatch):
     """A live-mode handler (a stand-in runner, so controls are enabled) whose
     lesson requests go to a recorder instead of a cluster."""
-    import searchlab.learn as ln
+    import indexplain.learn as ln
     sent = []
 
     def fake_http(base_url, method, path, params=None, json=None):
@@ -420,7 +420,7 @@ def test_lesson_steps_run_server_side_and_questions_keep_their_answer(lesson_ser
     assert out["request"] == "GET /admin/collections?action=DELETE&name=lesson-lab"
     assert sent == [("GET", "/admin/collections", "DELETE")]
     # the page gets the question and options, never the answer
-    lesson = __import__("searchlab.learn", fromlist=["x"]).builtin_lessons()["segments-and-merges"]
+    lesson = __import__("indexplain.learn", fromlist=["x"]).builtin_lessons()["segments-and-merges"]
     ask = next(i for i, s in enumerate(lesson["steps"]) if "ask" in s)
     status, out = _post(url + "/api/lesson/step", {"name": "segments-and-merges", "index": ask})
     assert out["kind"] == "ask" and "answer" not in out and "why" not in out
@@ -472,8 +472,8 @@ def _wait_until(pred, timeout=5.0):
 
 
 def test_experiment_runs_in_the_background_and_reports_back(monkeypatch):
-    import searchlab.experiment as xp
-    from searchlab.actions import ActionRunner
+    import indexplain.experiment as xp
+    from indexplain.actions import ActionRunner
 
     gate = threading.Event()
 
@@ -501,8 +501,8 @@ def test_experiment_runs_in_the_background_and_reports_back(monkeypatch):
 
 
 def test_experiment_refusals(monkeypatch):
-    import searchlab.experiment as xp
-    from searchlab.actions import ActionRunner
+    import indexplain.experiment as xp
+    from indexplain.actions import ActionRunner
 
     assert "Solr-only" in ActionRunner(ClusterSpec(engine="opensearch")).start_experiment(
         "c", "k", 1, 50, 20, 10)["error"]
@@ -512,7 +512,7 @@ def test_experiment_refusals(monkeypatch):
     assert "out of range" in r.start_experiment("c", "k", 1, 50, 2, 10)["error"]
     # a failure inside the run is reported, with the CLI's prefix dropped
     monkeypatch.setattr(xp, "run_experiment", lambda *a, **k: (_ for _ in ()).throw(
-        SystemExit("searchlab: no knob 'k' on c — available: filter_cache")))
+        SystemExit("indexplain: no knob 'k' on c — available: filter_cache")))
     assert r.start_experiment("c", "k", 1, 50, 20, 10)["ok"]
     assert _wait_until(lambda: r.state()["experiment"]["error"])
     assert r.state()["experiment"]["error"].startswith("no knob 'k'")

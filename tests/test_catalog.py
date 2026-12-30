@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import random
 
-from searchlab.catalog import CATEGORIES, benchmark_queries, product_doc
-from searchlab.datagen import generate, load_profile
-from searchlab.relevance import _precision_at_k, format_report
+from indexplain.catalog import CATEGORIES, benchmark_queries, product_doc
+from indexplain.datagen import generate, load_profile
+from indexplain.relevance import _precision_at_k, format_report
 
 
 def docs(n, seed=1):

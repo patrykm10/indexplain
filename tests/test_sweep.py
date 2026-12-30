@@ -10,11 +10,11 @@ import pytest
 import yaml
 from click.testing import CliRunner
 
-from searchlab import cluster as cl
-from searchlab import sweep as sw
-from searchlab.cli import main
-from searchlab.loadtest import LoadResult, RequestRecord
-from searchlab.sweep import cell_name, cells, load_sweep, run_sweep, save_sweep
+from indexplain import cluster as cl
+from indexplain import sweep as sw
+from indexplain.cli import main
+from indexplain.loadtest import LoadResult, RequestRecord
+from indexplain.sweep import cell_name, cells, load_sweep, run_sweep, save_sweep
 
 SWEEP_YAML = """
 collection: c
@@ -153,9 +153,9 @@ class FakeDocker:
 
 @pytest.fixture
 def docker(tmp_path, monkeypatch):
-    """A lab cluster set up in ./.searchlab, and no real Docker."""
+    """A lab cluster set up in ./.indexplain, and no real Docker."""
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(cl, "WORKDIR", tmp_path / ".searchlab")
+    monkeypatch.setattr(cl, "WORKDIR", tmp_path / ".indexplain")
     cl.write_workdir(cl.ClusterSpec())
     fake = FakeDocker()
     monkeypatch.setattr(cl, "_compose_cmd", lambda: ["docker", "compose"])
@@ -190,7 +190,7 @@ def test_a_sweep_never_touches_the_labs_cluster(tmp_path, docker):
         assert path.parent != cl.WORKDIR
         # nothing that Docker allows only once is used by both
         assert compose["name"] != taken["name"]
-        assert compose["networks"]["searchlab"]["name"] != taken["networks"]["searchlab"]["name"]
+        assert compose["networks"]["indexplain"]["name"] != taken["networks"]["indexplain"]["name"]
         for name, service in compose["services"].items():
             assert service["container_name"] != taken["services"][name]["container_name"]
             assert not set(service.get("ports", [])) & set(taken["services"][name].get("ports", []))
@@ -200,7 +200,7 @@ def test_a_sweep_never_touches_the_labs_cluster(tmp_path, docker):
 
 def test_a_sweep_file_cannot_ask_for_the_labs_project(tmp_path, docker):
     cfg = _cfg(tmp_path)
-    cfg["base"].update(project_name="searchlab", base_port=8983)
+    cfg["base"].update(project_name="indexplain", base_port=8983)
     run_sweep(cfg, ops=_ops(), log=lambda *_: None)
     assert {compose["name"] for _, _, compose in docker.commands} == {sw.PROJECT}
 
@@ -208,8 +208,8 @@ def test_a_sweep_file_cannot_ask_for_the_labs_project(tmp_path, docker):
 def test_what_a_sweep_left_behind_can_be_removed(docker):
     cl.write_workdir(cl.ClusterSpec(project_name=sw.PROJECT), sw._workdir())
     before = _files(cl.WORKDIR)
-    assert "searchlab down --sweep" in CliRunner().invoke(main, ["down"]).output
-    assert [c["name"] for _, _, c in docker.commands] == ["searchlab"]
+    assert "indexplain down --sweep" in CliRunner().invoke(main, ["down"]).output
+    assert [c["name"] for _, _, c in docker.commands] == ["indexplain"]
 
     assert CliRunner().invoke(main, ["down", "--sweep"]).exit_code == 0
     assert docker.commands[-1][0] == ["down", "-v"]
@@ -224,7 +224,7 @@ def test_a_second_sweep_does_not_take_over_the_first_ones_cluster(tmp_path, dock
     cl.write_workdir(cl.ClusterSpec(project_name=sw.PROJECT), sw._workdir())
     out = CliRunner().invoke(main, ["sweep", str(tmp_path / "sweep.yaml")], input="y\n")
     assert out.exit_code != 0 and docker.commands == []
-    assert "searchlab down --sweep" in str(out.exception)
+    assert "indexplain down --sweep" in str(out.exception)
 
 
 # ------------------------------------------------ one failure isn't the end ---
@@ -235,7 +235,7 @@ def test_a_cluster_that_fails_is_a_result_and_the_rest_still_run(tmp_path, docke
     def up(spec):
         cl.up(spec, workdir=sw._workdir())
         if spec.heap == "512m" and spec.gc_tune:
-            raise SystemExit("searchlab: nodes not healthy after 180s: [0]")
+            raise SystemExit("indexplain: nodes not healthy after 180s: [0]")
 
     saved = []
     results = run_sweep(_cfg(tmp_path), ops=_ops(up=up), log=lambda *_: None,
@@ -272,7 +272,7 @@ def test_the_command_saves_as_it_goes_and_reports_what_failed(tmp_path, docker, 
     def load(spec, *_):
         reports.append(report.read_text() if report.exists() else "")
         if spec.heap == "1g":
-            raise SystemExit("searchlab: no answer from <solr1>")
+            raise SystemExit("indexplain: no answer from <solr1>")
         return _fake_result(50.0)
 
     ops = _ops(load=load)
@@ -291,5 +291,5 @@ def test_a_mistake_in_the_load_settings_is_found_before_any_cluster(tmp_path, mo
     (tmp_path / "empty.yaml").write_text("queries: []\n")
     p = tmp_path / "sweep.yaml"
     p.write_text("collection: c\nmatrix: {heap: [1g]}\nworkload: {load: {rps: 1, " + load + "}}\n")
-    with pytest.raises(SystemExit, match="searchlab: "):
+    with pytest.raises(SystemExit, match="indexplain: "):
         load_sweep(p)

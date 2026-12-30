@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from searchlab.embeddings import MODELS, knn_query, vector_profile
-from searchlab.query import build_params
+from indexplain.embeddings import MODELS, knn_query, vector_profile
+from indexplain.query import build_params
 
 
 class StubEmbedder:
