@@ -126,10 +126,10 @@ def read_schema(spec: ClusterSpec, collection: str, timeout: float = 20.0) -> di
         for shard, core, node in replicas or [("", collection, 0)]:
             url = f"{spec.base_url(node)}/{core}"
             for name, info in _get(client, f"{url}/admin/luke", numTerms=0).get("fields", {}).items():
-                if name in luke:
-                    luke[name]["docs"] = (luke[name].get("docs") or 0) + (info.get("docs") or 0)
-                else:
+                if name not in luke:
                     luke[name] = dict(info)
+                elif info.get("docs") is not None:   # no count is unknown, not zero
+                    luke[name]["docs"] = (luke[name].get("docs") or 0) + info["docs"]
             for name, seg in _get(client, f"{url}/admin/segments",
                                   fieldInfo="true").get("segments", {}).items():
                 segs[f"{shard} {name}" if multi else name] = seg

@@ -237,7 +237,9 @@ async def two_shard_solr(aiohttp_server):
     def luke(docs):
         async def h(request):
             return web.json_response({"fields": {
-                "color_s": {"type": "string", "dynamicBase": "*_s", "docs": docs}}})
+                "color_s": {"type": "string", "dynamicBase": "*_s", "docs": docs},
+                # Luke gives no count for a field that isn't indexed
+                "_version_": {"type": "plong"}}})
         return h
 
     def segments(count):
@@ -276,6 +278,12 @@ async def test_in_your_data_covers_every_shard(two_shard_solr):
     assert color["docs"] == 12                      # 7 + 5, not whichever shard answered
     assert [g["segment"] for g in color["segments"]] == ["shard1 _0", "shard2 _0"]
     assert s["read_from"] == ["products_shard1_replica_n1", "products_shard2_replica_n2"]
+
+
+async def test_a_field_no_shard_counted_is_not_reported_as_zero_docs(two_shard_solr):
+    s = await asyncio.to_thread(read_schema, ClusterSpec(base_port=two_shard_solr.port), "products")
+    version = next(f for f in s["in_index"] if f["name"] == "_version_")
+    assert version["docs"] is None                  # unknown, as with a single shard
 
 
 def test_edits_go_to_the_collection_they_were_previewed_for():

@@ -27,6 +27,8 @@
   and lab user properties marked; edits via set-property /
   set-user-property and reset to file, limited to the 29 properties Solr 9.6
   accepts
+- Schema explorer: on a collection with several shards, a field Solr gives no
+  document count for, such as `_version_`, no longer says "0 docs"
 - Landing page leads with learning and experimenting rather than load testing
 - `learn`: three new lessons, each checked against Solr 9.6 —
   **analysis-chain**, **segments-and-merges** (with a merge the learner
