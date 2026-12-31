@@ -7,10 +7,10 @@ import asyncio
 import pytest
 from aiohttp import web
 
-from searchlab.actions import ActionRunner
-from searchlab.cluster import ClusterSpec
-from searchlab.configset import INDEX_CONFIG_BLOCK, patch_solrconfig
-from searchlab.tuning import KNOBS, apply_tuning, read_tuning, registry, tuning_state
+from indexplain.actions import ActionRunner
+from indexplain.cluster import ClusterSpec
+from indexplain.configset import INDEX_CONFIG_BLOCK, patch_solrconfig
+from indexplain.tuning import KNOBS, apply_tuning, read_tuning, registry, tuning_state
 
 
 def test_registry_hides_wiring_but_names_the_solr_setting():
@@ -25,8 +25,8 @@ def test_registry_hides_wiring_but_names_the_solr_setting():
         assert {"label", "desc", "unit", "min", "max", "default", "setting"} <= set(knob)
     # whitelist knobs name their Config API property directly...
     assert reg["soft_commit_s"]["setting"] == "updateHandler.autoSoftCommit.maxTime"
-    # ...while merge knobs name the real setting, not searchlab's indirection
-    assert "searchlab." not in reg["segments_per_tier"]["setting"]
+    # ...while merge knobs name the real setting, not indexplain's indirection
+    assert "indexplain." not in reg["segments_per_tier"]["setting"]
     assert "segmentsPerTier" in reg["segments_per_tier"]["setting"]
 
 
@@ -86,7 +86,7 @@ async def mock_config(aiohttp_server):
 async def mock_config_merge(aiohttp_server):
     posted = {}
     server = await aiohttp_server(_make_app(
-        posted, with_merge=True, userprops={"searchlab.segmentsPerTier": "4"}))
+        posted, with_merge=True, userprops={"indexplain.segmentsPerTier": "4"}))
     server.posted = posted
     return server
 
@@ -137,13 +137,13 @@ async def test_apply_merge_knob_uses_set_user_property(mock_config_merge):
     spec = ClusterSpec(base_port=mock_config_merge.port)
     await asyncio.to_thread(apply_tuning, spec, "products", "segments_per_tier", 4)
     assert mock_config_merge.posted == {
-        "set-user-property": {"searchlab.segmentsPerTier": 4}}
+        "set-user-property": {"indexplain.segmentsPerTier": 4}}
 
 
 def test_patch_solrconfig_inserts_block():
     xml = "<config>\n  <indexConfig>\n    <lockType>native</lockType>\n  </indexConfig>\n</config>"
     patched = patch_solrconfig(xml)
-    assert "searchlab.segmentsPerTier" in patched
+    assert "indexplain.segmentsPerTier" in patched
     assert patched.index("<lockType>") < patched.index("mergePolicyFactory")
     assert patched.count("</indexConfig>") == 1
     # idempotent
@@ -153,7 +153,7 @@ def test_patch_solrconfig_inserts_block():
 def test_patch_solrconfig_without_index_config_section():
     patched = patch_solrconfig("<config>\n  <query/>\n</config>")
     assert "<indexConfig>" in patched and "</indexConfig>" in patched
-    assert "searchlab.ramBufferMB" in patched
+    assert "indexplain.ramBufferMB" in patched
     assert INDEX_CONFIG_BLOCK.strip().splitlines()[0].strip() in patched
 
 

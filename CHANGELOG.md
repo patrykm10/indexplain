@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Searchlab is now Indexplain
+- The project, the Python package and the command are now called
+  **indexplain**. `searchlab <command>` becomes `indexplain <command>`, with
+  the same options. There is no `searchlab` alias
+- **Take running clusters down with `searchlab down` before you switch.** State
+  moved from `./.searchlab/` to `./.indexplain/` and containers are now named
+  `indexplain-*`, so the new command does not see an old cluster. If you have
+  already switched, `docker compose -p searchlab down` removes one
+- `$SEARCHLAB_SCENARIOS` is now `$INDEXPLAIN_SCENARIOS`, and the lab configset
+  and its Solr properties are `indexplain` and `${indexplain.*}`. The control
+  panel forgets its saved theme, hover-help and collapsed-panel choices once
+- Older entries below keep the name the project had at the time
+
 ## Unreleased — look inside
 - Control panel: **write path** explorer — one document from analyzer to
   buffer to segment to merge, each stage confirmed against the live cluster
@@ -14,7 +27,82 @@
   and lab user properties marked; edits via set-property /
   set-user-property and reset to file, limited to the 29 properties Solr 9.6
   accepts
+- Schema explorer: on a collection with several shards, a field Solr gives no
+  document count for, such as `_version_`, no longer says "0 docs"
 - Landing page leads with learning and experimenting rather than load testing
+- `learn`: three new lessons, each checked against Solr 9.6 —
+  **analysis-chain**, **segments-and-merges** (with a merge the learner
+  triggers and the lesson waits for) and **schema-changes** (an accepted
+  schema change that breaks the next write, and why deleting everything
+  doesn't fix it), and **scoring** (BM25's three levers on five documents,
+  ending with the learner re-ranking one), and **caching** (which cache
+  answers which request, read from Solr's own counters). `indexplain learn`
+  lists all eight as a course
+- `explain` no longer names the `debug` component "your optimization
+  target": it only runs because the report asked for it. It's set aside
+  when judging the query, and called out when it is most of the time
+- `experiment`: change one tuning knob on the live cluster, A/B/A. Each
+  phase starts from a reload with a discarded warm-up (a knob change empties
+  the caches, so a naive before/after measures the flush) and replays the
+  same seeded queries. The A/A′ gap is the noise floor; p99 is also judged
+  without each phase's worst second, so a one-off stall is reported as a
+  burst rather than an effect. Cache hit ratios and GC per phase, read
+  against latency. The knob goes back exactly as found (override or file),
+  even on Ctrl-C, and collections sharing the configset are named
+- Control panel: **Try a value as an experiment** under the tuning knobs
+  runs the same A/B/A from the page; a load test, a second experiment and
+  knob turns are refused while one runs, since they'd be measured with it
+- Landing page: the command list covers all 28 commands
+- README: screenshots of the control panel (lessons, write path, experiment,
+  schema, config, live signals) in docs/screenshots
+- Experiment report: the p99 row says `burst` when the summary explains the
+  move as one stall (it said `real` above a sentence saying it wasn't), a
+  burst no longer counts as latency moving when reading cache changes, and
+  verdicts wrap at 100 columns instead of running off the panel
+- Config explorer: Solr's `updateHandlerupdateLog` section is labelled
+  `updateHandler › updateLog`
+- `experiment --rounds N` (and a Rounds choice in the panel): A B A B … A,
+  where a change counts only if every B run is on the same side of every A
+  run and further from them than the A runs spread
+- Fixed: seeded data generation wasn't reproducible for profiles with a
+  `date` field. Dates were `now()` minus a seeded offset, so two runs a
+  second apart differed (a determinism test failed intermittently). They
+  now count back from the start of the current UTC day, and a field can
+  pin `anchor:` to reproduce across days
+- Control panel: **Lessons** section — the same lessons, a step at a time
+  in the browser, with click-to-answer questions, wait steps that poll the
+  cluster, and cleanup on stop or tab close. The server runs steps by lesson
+  name and number, never a request the page supplies
+- Lesson engine: dot paths reach keys that contain dots (Solr's metric
+  names), `fields` narrows a flat object too, `*` wildcards in paths, a `has_value` condition, readable
+  rendering of token chains and segment tables (`fields` picks columns),
+  each request shown with its parameters, `engine:` checked against the
+  running cluster, `cleanup:` steps that run however a lesson ends, and an
+  unreachable cluster reported instead of a traceback
+- Fixed (security): any website open in the same browser could press the
+  control panel's buttons, such as deleting a collection. The panel now
+  refuses requests that come from another site or for another host name. A
+  script that calls it has to send `Content-Type: application/json`
+- Fixed (security): a logged query or a document with a double quote in it
+  could run script inside the control panel. Quotes also cut tooltips short
+  and broke filtering by a facet value
+- Fixed: the control panel's two-click delete could act on another collection
+  than the one it named, if the selection moved between the clicks. The same
+  went for removing a replica
+- Fixed: `index` lost data from CSV, TSV and JSON files. Types came from the
+  first 200 rows, a later value that didn't fit was dropped, and codes like
+  007 lost their zeros. The whole file is read first now, and a column gets
+  the narrowest type that keeps every value; the preview says why a column
+  ended up as text. Ids stay text, decimals of more than six digits go to
+  `_d` (a Solr float would round them), and slash dates are read one way per
+  column. A file with more cells than headers, or with two columns of the
+  same name, is refused with the reason
+- Fixed: `sweep` replaced and then deleted a lab cluster that was running. It
+  has its own Docker project, folder and ports now, and `down --sweep` removes
+  what a killed sweep left behind
+- Fixed: one cluster that didn't start ended a whole `sweep` and lost its
+  results. The cell is reported as failed, the others run, and results are
+  saved after each one
 
 ## 0.14.0 — interactive learning
 - `learn`: an interactive lesson engine that teaches against the LIVE

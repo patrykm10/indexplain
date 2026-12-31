@@ -9,12 +9,12 @@ from pathlib import Path
 import pytest
 from aiohttp import web
 
-from searchlab.cluster import ClusterSpec
-from searchlab.schema_view import (EDITABLE, FIELD_PROPS, _match_dynamic,
+from indexplain.cluster import ClusterSpec
+from indexplain.schema_view import (EDITABLE, FIELD_PROPS, _match_dynamic,
                                    parse_field_flags, read_schema,
                                    set_field_property)
 
-HTML = (Path(__file__).parent.parent / "searchlab" / "templates" / "dashboard.html").read_text()
+HTML = (Path(__file__).parent.parent / "indexplain" / "templates" / "dashboard.html").read_text()
 
 
 # ---- decoding what a segment physically holds ----------------------------
@@ -115,8 +115,8 @@ async def fake_solr(aiohttp_server):
 
     async def clusterstatus(request):
         return web.json_response({"cluster": {"collections": {
-            "products": {"configName": "searchlab"},
-            "other": {"configName": "searchlab"},
+            "products": {"configName": "indexplain"},
+            "other": {"configName": "indexplain"},
             "solo": {"configName": "_default"}}}})
 
     app = web.Application()
@@ -158,7 +158,7 @@ async def test_on_disk_state_and_rule_matches(fake_solr):
 
 async def test_shared_configset_is_named(fake_solr):
     s = await asyncio.to_thread(read_schema, ClusterSpec(base_port=fake_solr.port), "products")
-    assert s["configset"] == "searchlab" and s["shared_with"] == ["other"]
+    assert s["configset"] == "indexplain" and s["shared_with"] == ["other"]
 
 
 async def test_edit_replaces_the_declared_definition_not_the_effective_one(fake_solr):
@@ -206,7 +206,7 @@ def test_every_editable_property_says_what_changing_it_does():
 # ---- every shard, not whichever replica answered ----------------------------
 
 def test_one_replica_per_shard_prefers_the_leader_and_skips_the_inactive():
-    from searchlab.schema_view import one_replica_per_shard
+    from indexplain.schema_view import one_replica_per_shard
     state = {"shards": {
         "shard2": {"state": "active", "replicas": {
             "r3": {"core": "c_s2_n3", "node_name": "solr2:8983_solr", "state": "active"},
@@ -237,7 +237,9 @@ async def two_shard_solr(aiohttp_server):
     def luke(docs):
         async def h(request):
             return web.json_response({"fields": {
-                "color_s": {"type": "string", "dynamicBase": "*_s", "docs": docs}}})
+                "color_s": {"type": "string", "dynamicBase": "*_s", "docs": docs},
+                # Luke gives no count for a field that isn't indexed
+                "_version_": {"type": "plong"}}})
         return h
 
     def segments(count):
@@ -248,7 +250,7 @@ async def two_shard_solr(aiohttp_server):
 
     async def clusterstatus(request):
         return web.json_response({"cluster": {"collections": {"products": {
-            "configName": "searchlab", "shards": {
+            "configName": "indexplain", "shards": {
                 "shard1": {"state": "active", "replicas": {"r1": {
                     "core": "products_shard1_replica_n1", "node_name": "solr1:8983_solr",
                     "state": "active", "leader": "true"}}},
@@ -278,8 +280,14 @@ async def test_in_your_data_covers_every_shard(two_shard_solr):
     assert s["read_from"] == ["products_shard1_replica_n1", "products_shard2_replica_n2"]
 
 
+async def test_a_field_no_shard_counted_is_not_reported_as_zero_docs(two_shard_solr):
+    s = await asyncio.to_thread(read_schema, ClusterSpec(base_port=two_shard_solr.port), "products")
+    version = next(f for f in s["in_index"] if f["name"] == "_version_")
+    assert version["docs"] is None                  # unknown, as with a single shard
+
+
 def test_edits_go_to_the_collection_they_were_previewed_for():
-    page = (Path(__file__).parent.parent / "searchlab" / "templates" / "dashboard.html").read_text()
+    page = (Path(__file__).parent.parent / "indexplain" / "templates" / "dashboard.html").read_text()
     send = page[page.index("async function sxSend"):page.index("async function sxSend") + 400]
     assert "collection: p.collection" in send and "coll()" not in send
     cf = page[page.index("async function cfSend"):page.index("async function cfSend") + 400]

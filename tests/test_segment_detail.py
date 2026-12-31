@@ -7,8 +7,8 @@ import asyncio
 import pytest
 from aiohttp import web
 
-from searchlab.cluster import ClusterSpec
-from searchlab.segments import replica_segments
+from indexplain.cluster import ClusterSpec
+from indexplain.segments import replica_segments
 
 # shaped like a real /admin/segments response, including the diagnostics
 # block that carries where a segment came from

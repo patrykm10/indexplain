@@ -14,9 +14,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from searchlab import drill, loadtest
-from searchlab import scenarios as scn
-from searchlab.cluster import ClusterSpec
+from indexplain import drill, loadtest
+from indexplain import scenarios as scn
+from indexplain.cluster import ClusterSpec
 
 SHIPPED = [s["name"] for s in scn.catalog()]
 ENGINES = ("solr", "elasticsearch", "opensearch")
@@ -250,7 +250,7 @@ def test_scenario_dir_can_be_overridden(tmp_path, monkeypatch):
         "name: mine\ntitle: My scenario\n"
         "data: {collection: c, profile: profiles/default.yaml}\n"
         "load: {rps: 1, duration: 10}\nwatch: [something]\n")
-    monkeypatch.setenv("SEARCHLAB_SCENARIOS", str(tmp_path))
+    monkeypatch.setenv("INDEXPLAIN_SCENARIOS", str(tmp_path))
     assert "mine" in [s["name"] for s in scn.catalog()]
     assert scn.load("mine")["title"] == "My scenario"
 
@@ -260,7 +260,7 @@ def test_own_scenarios_shadow_the_shipped_ones(tmp_path, monkeypatch):
         "name: deep-paging\ntitle: Mine instead\n"
         "data: {collection: c, profile: profiles/default.yaml}\n"
         "load: {rps: 1, duration: 10}\n")
-    monkeypatch.setenv("SEARCHLAB_SCENARIOS", str(tmp_path))
+    monkeypatch.setenv("INDEXPLAIN_SCENARIOS", str(tmp_path))
     assert scn.load("deep-paging")["title"] == "Mine instead"
 
 
@@ -302,7 +302,7 @@ def test_one_unreadable_file_does_not_take_down_the_listing(tmp_path, monkeypatc
         "name: fine\ntitle: Fine\ndata: {collection: c, profile: p}\n"
         "load: {rps: 1, duration: 1}\n")
     (tmp_path / "binary.yaml").write_bytes(b"\xff\xfe\x00\x01 not utf-8")
-    monkeypatch.setenv("SEARCHLAB_SCENARIOS", str(tmp_path))
+    monkeypatch.setenv("INDEXPLAIN_SCENARIOS", str(tmp_path))
 
     listed = {s["name"]: s for s in scn.catalog()}
     assert "fine" in listed and listed["fine"]["error"] is None
@@ -311,7 +311,7 @@ def test_one_unreadable_file_does_not_take_down_the_listing(tmp_path, monkeypatc
 
 def test_unparseable_yaml_is_listed_with_its_error(tmp_path, monkeypatch):
     (tmp_path / "broken.yaml").write_text("name: broken\n  bad: [indent\n")
-    monkeypatch.setenv("SEARCHLAB_SCENARIOS", str(tmp_path))
+    monkeypatch.setenv("INDEXPLAIN_SCENARIOS", str(tmp_path))
     entry = next(s for s in scn.catalog() if s["name"] == "broken")
     assert entry["error"]
 
@@ -364,13 +364,13 @@ def test_every_real_action_is_accepted(action):
 
 def test_scenarios_and_drill_agree_on_what_an_action_is():
     """Three places now state this rule; they must all read one registry."""
-    from searchlab import chaos as ch
+    from indexplain import chaos as ch
     assert set(scn._chaos_actions()) == set(ch._ACTIONS)
 
 
 @pytest.mark.parametrize("name", SHIPPED)
 def test_shipped_scenarios_use_real_actions(name):
-    from searchlab import chaos as ch
+    from indexplain import chaos as ch
     for step in scn.load(name).get("chaos", []):
         assert step["action"] in ch._ACTIONS
 
@@ -423,7 +423,7 @@ def test_replicas_defaults_to_one():
 
 @pytest.mark.parametrize("value,seconds", [("2m", 120), ("90s", 90), (90, 90), ("1h30m", 5400)])
 def test_duration_accepts_what_the_rest_of_the_tool_accepts(value, seconds):
-    """`searchlab load` and `sweep` both take 2m via gates.parse_duration;
+    """`indexplain load` and `sweep` both take 2m via gates.parse_duration;
     scenarios were the one place that demanded raw seconds."""
     cfg = base_cfg()
     cfg["load"]["duration"] = value

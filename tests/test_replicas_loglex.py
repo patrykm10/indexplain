@@ -7,14 +7,14 @@ import asyncio
 import pytest
 from aiohttp import web
 
-from searchlab.cluster import (
+from indexplain.cluster import (
     ClusterSpec,
     add_replica,
     collection_detail,
     delete_replica,
     split_shard,
 )
-from searchlab.loglex import classify, is_noise, parse_request, parse_request_os
+from indexplain.loglex import classify, is_noise, parse_request, parse_request_os
 
 
 # ----------------------------------------------------------------- loglex ---
@@ -54,7 +54,7 @@ def test_is_noise_drops_routine_chatter_only(line, noisy):
 def test_logstream_skips_noise():
     from pathlib import Path
 
-    from searchlab.logstream import LogStream
+    from indexplain.logstream import LogStream
     ls = LogStream(compose_file=Path("/dev/null"), maxlen=10)
     ls._append("x | 2026-07-20 10:00:00.000 INFO (q) [c:] o.a.s.s.HttpSolrCall path=/admin/metrics QTime=1")
     ls._append("x | 2026-07-20 10:00:01.000 INFO (q) [c:] o.a.s.u.DirectUpdateHandler2 start commit{}")
@@ -73,23 +73,23 @@ def test_classify_specific_beats_generic():
 
 
 # ------------------------------------------------------------ traffic ---
-# Real lines captured from a running searchlab cluster.
+# Real lines captured from a running indexplain cluster.
 
 QUERY_LINE = (
-    "searchlab-solr1  | 2026-07-21 06:46:28.041 INFO  (qtp-82-solr1-49699) "
+    "indexplain-solr1  | 2026-07-21 06:46:28.041 INFO  (qtp-82-solr1-49699) "
     "[c:products s:shard2 r:core_node8 x:products_shard2_replica_n7 t:solr1-49699] "
     "o.a.s.c.S.Request webapp=/solr path=/select "
     "params={q=title_t:boost&fq=price_f:[49+TO+1731]&rows=10&wt=json} "
     "rid=solr1-49699 hits=257 status=0 QTime=2")
 
 SHARD_LINE = (
-    "searchlab-solr1  | 2026-07-21 06:46:28.040 INFO  (qtp-72) "
+    "indexplain-solr1  | 2026-07-21 06:46:28.040 INFO  (qtp-72) "
     "[c:products s:shard2 x:products_shard2_replica_n7] "
     "o.a.s.c.S.Request webapp=/solr path=/select "
     "params={distrib=false&q=title_t:boost&isShard=true&wt=javabin} status=0 QTime=0")
 
 UPDATE_LINE = (
-    "searchlab-solr2  | 2026-07-21 06:41:06.412 INFO  (qtp-24) "
+    "indexplain-solr2  | 2026-07-21 06:41:06.412 INFO  (qtp-24) "
     "[c:products s:shard1 r:core_node4 x:products_shard1_replica_n2] "
     "o.a.s.u.p.LogUpdateProcessorFactory [products_shard1_replica_n2]  "
     "webapp=/solr path=/update params={commitWithin=10000&overwrite=true&wt=json}"
@@ -126,7 +126,7 @@ def test_parse_update_uses_solr_stated_total_not_listed_ids():
     """Solr logs only the first ~10 ids then the real total; counting the
     listed ids would report 11 docs for a 500-doc batch."""
     line = (
-        "searchlab-solr1  | 2026-07-21 11:46:51.000 INFO  (qtp-19) "
+        "indexplain-solr1  | 2026-07-21 11:46:51.000 INFO  (qtp-19) "
         "[c:products s:shard1 x:products_shard1_replica_n2] "
         "o.a.s.u.p.LogUpdateProcessorFactory webapp=/solr path=/update "
         "params={commitWithin=10000&wt=json}"
@@ -140,7 +140,7 @@ def test_parse_flags_leader_replication_internal():
     """A batch the client sent once is logged again as the leader replicates
     it onward; counting both would double every indexing request."""
     line = (
-        "searchlab-solr1  | 2026-07-21 11:45:13.851 INFO  (qtp-19) "
+        "indexplain-solr1  | 2026-07-21 11:45:13.851 INFO  (qtp-19) "
         "[c:products s:shard2 x:products_shard2_replica_n7] "
         "o.a.s.u.p.LogUpdateProcessorFactory webapp=/solr path=/update "
         "params={update.distrib=FROMLEADER&distrib.from=http://solr2:8983/solr/x/&wt=javabin}"
@@ -159,12 +159,12 @@ def test_parse_ignores_non_request_lines():
 def test_logstream_routes_traffic_away_from_activity():
     from pathlib import Path
 
-    from searchlab.logstream import LogStream
+    from indexplain.logstream import LogStream
     ls = LogStream(compose_file=Path("/dev/null"))
     ls._append(QUERY_LINE)
     ls._append(SHARD_LINE)     # internal: dropped entirely
     ls._append(UPDATE_LINE)
-    ls._append("searchlab-solr1  | 2026-07-21 06:41:06.000 INFO  (x) [c:] "
+    ls._append("indexplain-solr1  | 2026-07-21 06:41:06.000 INFO  (x) [c:] "
                "o.a.s.u.DirectUpdateHandler2 start commit{openSearcher=true}")
 
     _, activity = ls.since(0)
@@ -180,13 +180,13 @@ def test_logstream_drops_multiline_json_fragments():
     fragments have no timestamp and would show as contextless events."""
     from pathlib import Path
 
-    from searchlab.logstream import LogStream
+    from indexplain.logstream import LogStream
     ls = LogStream(compose_file=Path("/dev/null"))
-    ls._append("searchlab-solr1  | 2026-07-21 06:41:05.488 INFO  (Overseer) [c:] "
+    ls._append("indexplain-solr1  | 2026-07-21 06:41:05.488 INFO  (Overseer) [c:] "
                "o.a.s.c.o.SliceMutator createReplica() {")
-    ls._append('searchlab-solr1  |   "core":"products_shard1_replica_n2",')
-    ls._append('searchlab-solr1  |   "state":"down",')
-    ls._append('searchlab-solr1  |   "operation":"ADDREPLICA"}')
+    ls._append('indexplain-solr1  |   "core":"products_shard1_replica_n2",')
+    ls._append('indexplain-solr1  |   "state":"down",')
+    ls._append('indexplain-solr1  |   "operation":"ADDREPLICA"}')
     _, activity = ls.since(0)
     assert len(activity) == 1   # the header record only, fragments dropped
 
@@ -280,7 +280,7 @@ async def test_delete_replica_params(mock_collections_api):
 # container stdout as a result.
 
 OS_QUERY_LINE = (
-    "searchlab-os1  | [2026-08-12T07:16:33,919][TRACE]"
+    "indexplain-os1  | [2026-08-12T07:16:33,919][TRACE]"
     "[i.s.s.query              ] [os1] [products][0] took[281.5micros], "
     "took_millis[7], total_hits[42 hits], stats[], "
     "search_type[QUERY_THEN_FETCH], total_shards[1], "

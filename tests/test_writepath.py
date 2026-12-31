@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from searchlab.actions import ActionRunner
-from searchlab.cluster import ClusterSpec
-from searchlab.segments import diff_segments
+from indexplain.actions import ActionRunner
+from indexplain.cluster import ClusterSpec
+from indexplain.segments import diff_segments
 
 
 def seg(name, source, docs=10):
@@ -109,7 +109,7 @@ import asyncio
 import pytest
 from aiohttp import web
 
-from searchlab.writepath import (doc_visibility, fetch_analysis,
+from indexplain.writepath import (doc_visibility, fetch_analysis,
                                  index_single_doc, parse_stages)
 
 # default json.nl=flat: each stage is [className, tokens] flattened in order
@@ -217,7 +217,7 @@ def test_submit_refuses_the_id_and_internal_fields():
 from pathlib import Path
 import re
 
-HTML = (Path(__file__).parent.parent / "searchlab" / "templates" / "dashboard.html").read_text()
+HTML = (Path(__file__).parent.parent / "indexplain" / "templates" / "dashboard.html").read_text()
 
 
 def test_walkthrough_diagram_has_the_four_stages_in_order():
@@ -231,7 +231,7 @@ def test_every_walkthrough_button_is_wired():
 
 
 def test_walkthrough_calls_only_routes_the_server_has():
-    server = (Path(__file__).parent.parent / "searchlab" / "dashboard.py").read_text()
+    server = (Path(__file__).parent.parent / "indexplain" / "dashboard.py").read_text()
     literal = re.findall(r'"/api/writepath/(\w+)"', HTML)
     # segDiffAction builds its route from the segment panel button's data-wp
     built = re.findall(r'data-wp="(\w+)"', HTML)
@@ -241,7 +241,7 @@ def test_walkthrough_calls_only_routes_the_server_has():
 
 
 def test_page_keeps_its_runs_and_baselines_apart():
-    page = (Path(__file__).parent.parent / "searchlab" / "templates" / "dashboard.html").read_text()
+    page = (Path(__file__).parent.parent / "indexplain" / "templates" / "dashboard.html").read_text()
     # each consumer names its own baseline
     assert 'owner: "panel:" + TAB' in page and 'owner: "wp:" + TAB' in page
     # the watcher looks only at the shard holding the document

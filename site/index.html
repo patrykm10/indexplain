@@ -3,21 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Searchlab: learn search engines by experiment</title>
+<title>Indexplain: learn search engines by experiment</title>
 <meta name="description" content="A lab for learning how Solr, Elasticsearch and OpenSearch really work. Start a throwaway cluster on your laptop, look inside it, change one thing, and watch what moves.">
 
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='5' fill='%232743C7'/%3E%3Cpath d='M3.5 15.5H7L9 8.5 11.5 18 14 12h2.5' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='19' cy='12' r='1.8' fill='%23fff'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Indexplain: learn search engines by experiment">
+<meta property="og:description" content="Start a throwaway Solr, Elasticsearch or OpenSearch cluster on your laptop, look inside it, put load on it, change one thing, and watch what moves.">
+<meta name="twitter:card" content="summary">
+
 <!--
-  Self-hosting note: this page uses system font stacks so it works offline with
-  zero requests. If you deploy it somewhere with a network, you can opt into the
-  same faces the solrlab dashboard uses by adding this to <head> and swapping
-  --font-display / --font-body below:
-
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75,600;75,800;100,400&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-  Before publishing, replace the two placeholders:
-    GITHUB_URL    -> your repository URL
-    COFFEE_URL    -> your buymeacoffee.com/<handle> URL
+  This page uses system fonts, so it works offline with no outside requests.
+  Before publishing, replace COFFEE_URL with your buymeacoffee.com address.
 -->
 
 <style>
@@ -159,6 +156,7 @@ p{margin:0}
   max-width:var(--measure);
 }
 .prose{color:var(--muted);max-width:var(--measure)}
+.prose code{font-family:var(--font-mono);font-size:.9em}
 strong{color:var(--text-strong);font-weight:600}
 
 .rule{height:1px;background:var(--line-soft);border:0;margin:0}
@@ -401,7 +399,7 @@ input[type=range]::-moz-range-thumb{
   padding-top:12px;border-top:1px dashed var(--line);
 }
 .verdict span{color:var(--muted)}
-.verdict b{font-size:16px;font-weight:700}
+.verdict b{font-size:16px;font-weight:700;white-space:nowrap}
 .verdict .bad{color:var(--trace-lat)}
 .verdict .good{color:var(--trace-rate)}
 .verdict em{font-style:normal;color:var(--muted);font-size:11px;margin-left:auto;text-align:right}
@@ -450,8 +448,8 @@ input[type=range]::-moz-range-thumb{
 
 
 /* ============================================================ SCREENSHOT */
-/* The dashboard ships light-only today, so these sit on their own paper frame
-   rather than swapping per theme. Add a dark capture here when it has one. */
+/* Both captures are of the light theme, so they sit on their own paper frame
+   in either page theme. The link opens the full-size picture. */
 .shot{
   margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;
   background:#F5F6F4;box-shadow:var(--shadow);
@@ -489,6 +487,17 @@ tbody tr:last-child td{border-bottom:0}
 tbody tr:hover{background:var(--raise)}
 td.cmd{font-family:var(--font-mono);font-size:13px;color:var(--text-strong);font-weight:600;white-space:nowrap}
 td.desc{color:var(--muted);font-size:14px}
+td.desc code{white-space:nowrap}
+
+/* phones: put each description under its command instead of off-screen */
+@media(max-width:620px){
+  table{min-width:0}
+  thead{display:none}
+  tbody tr{display:block;padding:11px 16px;border-bottom:1px solid var(--line-soft)}
+  tbody tr:last-child{border-bottom:0}
+  td{display:block;padding:0;border:0}
+  td.cmd{white-space:normal;margin-bottom:3px}
+}
 
 .reveal{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);overflow:hidden}
 .reveal > summary{
@@ -543,7 +552,7 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
   font-family:var(--font-mono);font-size:12px;color:var(--muted);
 }
 .foot__links{display:flex;gap:16px;margin-left:auto;flex-wrap:wrap}
-.foot a{text-decoration:none;transition:color .18s}
+.foot a{text-decoration:none;transition:color .18s;padding-block:12px}
 .foot a:hover{color:var(--text-strong)}
 
 @media (prefers-reduced-motion:reduce){
@@ -562,7 +571,7 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
         <path d="M3.5 15.5 L7 15.5 L9 8.5 L11.5 18 L14 12 L16.5 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="19" cy="12" r="1.8" fill="currentColor"/>
       </svg>
-      Searchlab
+      Indexplain
     </a>
     <span class="pill">v0.14.0</span>
     <div class="nav__links">
@@ -578,7 +587,7 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
           <circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/>
         </svg>
       </button>
-      <a class="btn btn--ghost btn--sm" href="GITHUB_URL">
+      <a class="btn btn--ghost btn--sm" href="https://github.com/patrykm10/indexplain">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.35-1.29-1.71-1.29-1.71-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.5 3.17-1.18 3.17-1.18.63 1.59.23 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.69 5.4-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
         <span>GitHub</span>
       </a>
@@ -603,8 +612,8 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
       <h1>Learn search by taking a&nbsp;<span class="accent">real</span> cluster apart.</h1>
 
       <p class="lede">
-        Searchlab starts a throwaway <strong>SolrCloud</strong>, <strong>Elasticsearch</strong>,
-        or <strong>OpenSearch</strong> cluster on your laptop and lets you look inside it.
+        Indexplain starts a throwaway <strong>SolrCloud</strong>, <strong>Elasticsearch</strong>,
+        or <strong>OpenSearch</strong> cluster on your laptop, puts load on it and lets you look inside.
         Follow one document from analyzer to segment, see where every schema property comes
         from, change a setting and watch what moves. It's a lab for finding out how
         things work, and it's fine to break things in it.
@@ -613,12 +622,12 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
       <div class="cmdbox">
         <div class="cmdbox__row">
           <span class="sigil">$</span>
-          <code id="c1">pip install searchlab</code>
+          <code id="c1">pip install git+https://github.com/patrykm10/indexplain</code>
           <button class="copy" type="button" data-copy="#c1">Copy</button>
         </div>
         <div class="cmdbox__row">
           <span class="sigil">$</span>
-          <code id="c2">searchlab quickstart</code>
+          <code id="c2">indexplain quickstart</code>
           <button class="copy" type="button" data-copy="#c2">Copy</button>
         </div>
       </div>
@@ -678,7 +687,7 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
           <span><i style="border-color:var(--trace-rate)"></i>rate</span>
           <span><i style="border-color:var(--trace-heap)"></i>heap</span>
         </span>
-        <span style="margin-left:auto">A preview with made-up numbers. The real panel is <code>searchlab dashboard</code></span>
+        <span style="margin-left:auto">A preview with made-up numbers. The real panel is <code>indexplain dashboard</code></span>
       </div>
     </div>
 
@@ -700,7 +709,7 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
     <div class="engines">
       <div class="engine">
         <span class="engine__name">Apache Solr</span>
-        <span class="engine__note">SolrCloud with ZooKeeper, and the default here. Schema, replicas, GC tuning and monitoring are all set up for you.</span>
+        <span class="engine__note">SolrCloud with ZooKeeper, and the default here. The lessons, live experiments and explain reports are for Solr only so far.</span>
       </div>
       <div class="engine">
         <span class="engine__name">Elasticsearch</span>
@@ -797,8 +806,9 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
       <article class="tile">
         <span class="tile__verb">Learn by doing</span>
         <h3>Lessons that check your work</h3>
-        <p>A lesson gives you something real to do in another terminal, then waits until it can see
-        the cluster react. You can't finish one just by reading it.</p>
+        <p>Eight Solr lessons, in the terminal or the control panel. Each one sends real requests to
+        your cluster and shows you what came back. Five of them also give you something to do, then
+        wait until they can see the cluster react.</p>
       </article>
 
       <article class="tile">
@@ -810,9 +820,11 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
 
       <article class="tile">
         <span class="tile__verb">Change one thing</span>
-        <h3>Sweep a matrix, get a table</h3>
-        <p>Try a range of heap sizes, GC flags, versions or engines at once. Every cell gets its
-        own <strong>fresh cluster</strong>, so nothing leaks from one run into the next.</p>
+        <h3>One knob live, or a whole matrix</h3>
+        <p>On Solr, <code>experiment</code> changes one setting on the running cluster and measures it
+        A, B, then A again, so you know how big the <strong>noise</strong> is before you believe
+        a result. For heap sizes, GC flags, versions or engines, <code>sweep</code> gives every
+        cell its own fresh cluster.</p>
       </article>
 
       <article class="tile">
@@ -853,23 +865,25 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
     </div>
 
     <figure class="shot">
-      <img src="img/dashboard-signals.png" width="2200" height="2023" loading="lazy"
-           alt="The live signals panel: load-test latency as the client sees it, query latency per
-                node as the server sees it, JVM heap sawtooths for three nodes, query rate, time
-                lost to garbage collection, index segments, and a table of node health.">
-      <figcaption>Six signals over the same five minutes, plus every node's heap and GC.</figcaption>
+      <a href="img/dashboard-signals.png" title="Open full size"><img src="img/dashboard-signals.png" width="2360" height="2468" loading="lazy"
+           alt="The live signals panel for a one-node Solr cluster: load-test latency as the client
+                sees it, query latency as the server sees it, JVM heap as a sawtooth, query rate,
+                CPU, time lost to garbage collection, index segments, and a table of node health."></a>
+      <figcaption>Seven signals over the same five minutes, from a one-node Solr 9.6 cluster under a
+        load test of 60 requests a second.</figcaption>
     </figure>
 
     <div class="notes">
       <div class="note">
         <span class="note__k">It reads the charts for you</span>
         <p>The line above the panels is written from the numbers underneath it. Here it says there's
-        no meaningful queueing, because the client sees 30ms against 47ms of work on the server.</p>
+        no meaningful queueing, because the client sees 13 ms and Solr reports 20 ms of work.</p>
       </div>
       <div class="note">
         <span class="note__k">One pen per node</span>
-        <p>Every node gets its own trace, so one sick replica stands out instead of disappearing
-        into an average. Those heap sawtooths are garbage collection, drawn as it happens.</p>
+        <p>This cluster has one node. Add more and each gets its own trace, so one sick replica
+        stands out instead of disappearing into an average. The heap sawtooth is garbage
+        collection, drawn as it happens.</p>
       </div>
       <div class="note">
         <span class="note__k">Both sides of the story</span>
@@ -879,10 +893,10 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
     </div>
 
     <figure class="shot shot--wide">
-      <img src="img/dashboard-query.png" width="2200" height="1235" loading="lazy"
+      <a href="img/dashboard-query.png" title="Open full size"><img src="img/dashboard-query.png" width="2200" height="1235" loading="lazy"
            alt="The query panel: a query box, parser picker, filter list, rows, sort, fields to
                 return, facets, a run button with an explain checkbox, and a control to fire the
-                same query as a load test.">
+                same query as a load test."></a>
       <figcaption>
         Build a query, run it once with <strong>explain</strong> to see how it parsed and scored,
         then fire that exact query as a load test instead of the built-in mix.
@@ -905,7 +919,7 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
         coordinated omission. It's why a run comes back green while people are waiting seconds.
       </p>
       <p class="prose">
-        Searchlab is <strong>open-loop</strong>. Requests go out on a fixed schedule set by your
+        Indexplain is <strong>open-loop</strong>. Requests go out on a fixed schedule set by your
         target rate, whatever the server happens to be doing. If it can't keep up, latency climbs
         and you watch it climb. And if too many requests pile up in flight, they get counted as
         <strong>dropped</strong> instead of quietly queued.
@@ -922,7 +936,7 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
           <canvas id="cl-closed" role="img" aria-label="Request send times thin out during the slow window, so few samples land in the tail."></canvas>
           <div class="verdict">
             <span>reported p99</span><b class="good">84 ms</b>
-            <em>only 6 requests sampled<br>during the slow window</em>
+            <em>only 3 requests sent<br>during the slow window</em>
           </div>
         </div>
       </div>
@@ -941,6 +955,7 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
         </div>
       </div>
     </div>
+    <p class="path__cap">A drawing with made-up numbers, to show the effect.</p>
   </div>
 </section>
 
@@ -949,15 +964,16 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
   <div class="wrap">
     <div class="head" style="margin-bottom:28px">
       <span class="eyebrow">Why you can trust the second run</span>
-      <h2>Same seed, same dataset, same answer.</h2>
+      <h2>Same seed, same data, same queries.</h2>
       <p class="prose">
-        Data generation, query substitution and timing are all seeded. Run the same config twice
-        and you get the same documents and the same schedule. That's the only reason comparing
-        two reports means anything.
+        Give <code>gen</code> and <code>load</code> a <code>--seed</code> and a second run gets the
+        same documents and the same queries, sent on the same schedule. Generated dates count back
+        from today, unless the profile sets a fixed <code>anchor</code>. That's what makes comparing
+        two reports mean something.
       </p>
     </div>
     <div class="facts">
-      <div class="fact"><span class="fact__n">25</span><span class="fact__l">commands</span></div>
+      <div class="fact"><span class="fact__n">28</span><span class="fact__l">commands</span></div>
       <div class="fact"><span class="fact__n">3</span><span class="fact__l">engines</span></div>
       <div class="fact"><span class="fact__n">0</span><span class="fact__l">telemetry calls</span></div>
       <div class="fact"><span class="fact__n">4</span><span class="fact__l">python deps</span></div>
@@ -973,14 +989,14 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
       <span class="eyebrow">Reference</span>
       <h2>The whole surface, on one screen.</h2>
       <p class="prose">
-        Everything is kept in <code style="font-family:var(--font-mono);font-size:.9em">./.searchlab/</code>,
+        Everything is kept in <code style="font-family:var(--font-mono);font-size:.9em">./.indexplain/</code>,
         so once you've run <code style="font-family:var(--font-mono);font-size:.9em">up</code>, every
         other command already knows where your cluster is and what it's running.
       </p>
     </div>
 
     <details class="reveal">
-      <summary>Show all 25 commands</summary>
+      <summary>Show all 28 commands</summary>
       <div class="tablewrap">
       <table>
         <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
@@ -988,8 +1004,8 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
           <tr><td class="cmd">doctor</td><td class="desc">Preflight: docker, compose plugin, ports, disk, leftover state</td></tr>
           <tr><td class="cmd">up / down</td><td class="desc">Render compose and start the cluster; tear it down (<code>--volumes</code> wipes data)</td></tr>
           <tr><td class="cmd">status</td><td class="desc">Live nodes, replica states, collection health</td></tr>
-          <tr><td class="cmd">create-collection</td><td class="desc">Collections and indices, with shard and replica counts</td></tr>
-          <tr><td class="cmd">gen</td><td class="desc">Generate JSONL documents from a YAML profile, seeded</td></tr>
+          <tr><td class="cmd">create-collection / delete-collection</td><td class="desc">Collections and indices, with shard and replica counts</td></tr>
+          <tr><td class="cmd">gen</td><td class="desc">Generate JSONL documents from a YAML profile; <code>--seed</code> repeats a run</td></tr>
           <tr><td class="cmd">schema</td><td class="desc">Explicit fields or index mappings derived from the same profile</td></tr>
           <tr><td class="cmd">index</td><td class="desc">Async bulk indexing with <code>--threads</code> and <code>--batch</code></td></tr>
           <tr><td class="cmd">load</td><td class="desc">Open-loop load test with ramping, mixed read/write, HTML or JSON report</td></tr>
@@ -1003,7 +1019,10 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
           <tr><td class="cmd">gclog</td><td class="desc">GC pause percentiles, throughput lost, Full GC detection</td></tr>
           <tr><td class="cmd">chaos</td><td class="desc">Stop, freeze, resume, or restart one node while load is running</td></tr>
           <tr><td class="cmd">drill</td><td class="desc">One YAML: load plus timed node events plus metrics, in a single annotated report</td></tr>
+          <tr><td class="cmd">experiment</td><td class="desc">Change one knob on the live cluster: A, B, then A again, with the noise measured and the knob put back</td></tr>
           <tr><td class="cmd">sweep</td><td class="desc">One workload across a config matrix, fresh cluster per cell, comparison table</td></tr>
+          <tr><td class="cmd">scenario</td><td class="desc">Named reproductions: a data shape, a query mix, faults, and what to watch</td></tr>
+          <tr><td class="cmd">relevance</td><td class="desc">Term matching vs vector search on the catalogue's ground truth, precision@k</td></tr>
           <tr><td class="cmd">compare</td><td class="desc">Diff two JSON reports across versions, configs, or engines</td></tr>
           <tr><td class="cmd">report-html</td><td class="desc">Render any JSON report as a dependency-free page with SVG charts</td></tr>
           <tr><td class="cmd">k8s</td><td class="desc">Export the operator manifest that mirrors your running cluster</td></tr>
@@ -1036,7 +1055,7 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
           </li>
           <li>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5 9 17.5 20 6.5"/></svg>
-            <span><b>Four dependencies.</b> click, httpx, jinja2, pyyaml. Reports are single HTML files, with no CDN and no build step.</span>
+            <span><b>Four dependencies.</b> click, httpx, jinja2, pyyaml. Measuring recall adds numpy and embeddings add fastembed, only if you want them. Reports are single HTML files, with no CDN and no build step.</span>
           </li>
           <li>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5 9 17.5 20 6.5"/></svg>
@@ -1048,7 +1067,7 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
       <aside class="coffee">
         <h3>If it taught you something</h3>
         <p>
-          Searchlab is a nights-and-weekends project, and it'll stay free and Apache-licensed
+          Indexplain is a nights-and-weekends project, and it'll stay free and Apache-licensed
           either way. But if it finally made segments, merges or scoring click for you,
           a coffee is a really nice thing to get.
         </p>
@@ -1067,12 +1086,12 @@ footer{border-top:1px solid var(--line-soft);background:var(--surface)}
 <!-- ═══════════════════════════════ FOOTER ═══════════════════════════════ -->
 <footer>
   <div class="wrap foot">
-    <span>Searchlab v0.14.0 · Apache-2.0</span>
+    <span>Indexplain v0.14.0 · Apache-2.0</span>
     <span class="foot__links">
-      <a href="GITHUB_URL">GitHub</a>
-      <a href="GITHUB_URL/blob/main/README.md">README</a>
-      <a href="GITHUB_URL/blob/main/CHANGELOG.md">Changelog</a>
-      <a href="GITHUB_URL/issues">Issues</a>
+      <a href="https://github.com/patrykm10/indexplain">GitHub</a>
+      <a href="https://github.com/patrykm10/indexplain/blob/main/README.md">README</a>
+      <a href="https://github.com/patrykm10/indexplain/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/patrykm10/indexplain/issues">Issues</a>
       <a href="COFFEE_URL">Coffee</a>
     </span>
   </div>

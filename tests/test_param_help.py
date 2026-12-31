@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-TEMPLATE = (Path(__file__).parent.parent / "searchlab" / "templates"
+TEMPLATE = (Path(__file__).parent.parent / "indexplain" / "templates"
             / "dashboard.html")
 
 
@@ -248,7 +248,7 @@ def test_hover_help_toggle_closes_an_open_card_immediately(html):
     block = html[html.index('getElementById("help-toggle")'):]
     block = block[:block.index("})();")]
     assert "hideParamHelp()" in block
-    assert 'localStorage.setItem("searchlab-param-help"' in block
+    assert 'localStorage.setItem("indexplain-param-help"' in block
 
 
 def test_the_card_survives_the_trip_to_its_own_link(html):

@@ -5,9 +5,9 @@
 #
 # Use this one to demonstrate semantic search and to score recall:
 #
-#   searchlab gen --profile profiles/catalog.yaml --count 20000 --out catalog.jsonl
-#   searchlab index --file catalog.jsonl --collection products
-#   searchlab semantic-recall --collection products --model minilm
+#   indexplain gen --profile profiles/catalog.yaml --count 20000 --out catalog.jsonl
+#   indexplain index --file catalog.jsonl --collection products
+#   indexplain semantic-recall --collection products --model minilm
 #
 # Prefer the other profiles for load work: this vocabulary is deliberately
 # small and repetitive, which is honest English but not a realistic term

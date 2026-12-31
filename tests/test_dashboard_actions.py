@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from aiohttp import web
 
-from searchlab.cluster import (
+from indexplain.cluster import (
     ClusterSpec,
     commit,
     delete_all_docs,
@@ -22,9 +22,9 @@ from searchlab.cluster import (
     optimize,
     reload_collection,
 )
-from searchlab.dashboard import make_handler
-from searchlab.loadtest import LoadControl, run_load
-from searchlab.logstream import LogStream
+from indexplain.dashboard import make_handler
+from indexplain.loadtest import LoadControl, run_load
+from indexplain.logstream import LogStream
 
 
 # ------------------------------------------------------------ LoadControl ---
@@ -157,7 +157,7 @@ async def test_reload_raises_on_reported_failure(aiohttp_server):
 
 def test_maintenance_jobs_are_serialised():
     """Expunging while a merge rewrites the same segments only slows both."""
-    from searchlab.actions import ActionRunner
+    from indexplain.actions import ActionRunner
 
     runner = ActionRunner(ClusterSpec())
     runner._maint_busy = True
@@ -169,8 +169,8 @@ def test_maintenance_jobs_are_serialised():
 
 
 def test_purge_refuses_while_load_test_hits_that_collection():
-    from searchlab.actions import ActionRunner
-    from searchlab.loadtest import LoadControl
+    from indexplain.actions import ActionRunner
+    from indexplain.loadtest import LoadControl
 
     runner = ActionRunner(ClusterSpec())
     runner._control = LoadControl(rps=10)
@@ -293,3 +293,242 @@ def test_post_unknown_path_and_bad_body(demo_server):
     except urllib.error.HTTPError as e:
         status = e.code
     assert status == 400
+
+
+# --------------------------------------------------------- other websites ---
+
+@pytest.fixture
+def live_server():
+    """A live-mode handler whose runner only writes down what it was told."""
+    deleted = []
+
+    class Runner:
+        def delete_collection(self, name):
+            deleted.append(name)
+            return {"ok": True}
+
+    handler = make_handler(ClusterSpec(), demo=False, runner=Runner(), logs=None)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server.server_address[1], deleted
+    server.shutdown()
+
+
+def _delete_products(port, headers):
+    """Press "delete collection" with exactly these headers."""
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/collection/delete",
+                                 data=b'{"collection": "products"}', headers=headers)
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+@pytest.mark.parametrize("headers", [
+    pytest.param({"Origin": "https://evil.example", "Content-Type": "text/plain"},
+                 id="another-website"),
+    pytest.param({"Origin": "https://evil.example", "Content-Type": "application/json"},
+                 id="another-website-as-json"),
+    pytest.param({"Origin": "null", "Content-Type": "text/plain"}, id="sandboxed-frame"),
+    pytest.param({"Origin": "http://localhost:3000", "Content-Type": "application/json"},
+                 id="another-app-on-this-computer"),
+    pytest.param({"Content-Type": "text/plain"}, id="form-post-without-origin"),
+    pytest.param({"Host": "evil.example", "Origin": "http://evil.example",
+                  "Content-Type": "application/json"}, id="name-pointed-at-127.0.0.1"),
+])
+def test_other_websites_cannot_press_buttons(live_server, headers):
+    port, deleted = live_server
+    status, out = _delete_products(port, headers)
+    assert status == 403
+    assert out["ok"] is False and out["error"]
+    assert deleted == []
+
+
+def test_the_panels_own_requests_still_work(live_server):
+    port, deleted = live_server
+    for name in ("localhost", "127.0.0.1"):
+        here = {"Host": f"{name}:{port}", "Origin": f"http://{name}:{port}"}
+        assert _delete_products(port, {**here, "Content-Type": "application/json"})[0] == 200
+        # what the page sends while its tab closes, which can't be JSON
+        assert _delete_products(port, {**here, "Content-Type": "text/plain"})[0] == 200
+    # a script such as curl names no page
+    assert _delete_products(port, {"Content-Type": "application/json"})[0] == 200
+    assert deleted == ["products"] * 5
+
+
+@pytest.mark.parametrize("path", ["/", "/api/snapshot", "/api/logs?since=0"])
+def test_a_borrowed_name_cannot_read_the_panel(demo_server, path):
+    """A site can point its own name at 127.0.0.1. The browser then takes the
+    panel for that site and would let its scripts read every answer."""
+    req = urllib.request.Request(demo_server + path, headers={"Host": "evil.example"})
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        urllib.request.urlopen(req)
+    assert refused.value.code == 403
+
+
+def test_the_panel_cannot_be_shown_inside_another_page(demo_server):
+    with urllib.request.urlopen(demo_server + "/") as r:
+        assert r.headers["X-Frame-Options"] == "DENY"
+
+
+# ------------------------------------------------------------ lessons API ---
+
+@pytest.fixture
+def lesson_server(monkeypatch):
+    """A live-mode handler (a stand-in runner, so controls are enabled) whose
+    lesson requests go to a recorder instead of a cluster."""
+    import indexplain.learn as ln
+    sent = []
+
+    def fake_http(base_url, method, path, params=None, json=None):
+        sent.append((method, path, (params or {}).get("action")))
+        if path.endswith("/admin/segments"):
+            return {"segments": {"_0": {"size": 3, "delCount": 0, "source": "merge"}}}
+        return {"responseHeader": {"status": 0}}
+
+    monkeypatch.setattr(ln, "http_request", fake_http)
+
+    def start(engine="solr"):
+        handler = make_handler(ClusterSpec(engine=engine), demo=False, runner=object(), logs=None)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+        return f"http://127.0.0.1:{server.server_address[1]}"
+
+    servers = []
+    yield start, sent
+    for s in servers:
+        s.shutdown()
+
+
+def test_lessons_listed_in_course_order(demo_server):
+    status, out = _get(demo_server + "/api/lessons")
+    assert status == 200 and out["demo"] is True and out["engine"] == "solr"
+    names = [x["name"] for x in out["lessons"]]
+    assert names[:3] == ["cluster-anatomy", "analysis-chain", "scoring"] and len(names) == 8
+    # demo mode lists them, but running one is a control like any other
+    status, out = _post(demo_server + "/api/lesson/step", {"name": "analysis-chain", "index": 0})
+    assert status == 409 and "demo" in out["error"]
+
+
+def test_lesson_steps_run_server_side_and_questions_keep_their_answer(lesson_server):
+    start, sent = lesson_server
+    url = start()
+    status, out = _post(url + "/api/lesson/step", {"name": "segments-and-merges", "index": 0})
+    assert status == 200 and out["kind"] == "http"
+    assert out["request"] == "GET /admin/collections?action=DELETE&name=lesson-lab"
+    assert sent == [("GET", "/admin/collections", "DELETE")]
+    # the page gets the question and options, never the answer
+    lesson = __import__("indexplain.learn", fromlist=["x"]).builtin_lessons()["segments-and-merges"]
+    ask = next(i for i, s in enumerate(lesson["steps"]) if "ask" in s)
+    status, out = _post(url + "/api/lesson/step", {"name": "segments-and-merges", "index": ask})
+    assert out["kind"] == "ask" and "answer" not in out and "why" not in out
+    status, out = _post(url + "/api/lesson/answer",
+                        {"name": "segments-and-merges", "index": ask, "choice": 2})
+    assert out["correct"] is True and out["why"]
+    # a wait step is polled; the fake segments report a merge, so it's met
+    wait = next(i for i, s in enumerate(lesson["steps"]) if "wait" in s)
+    status, out = _post(url + "/api/lesson/poll", {"name": "segments-and-merges", "index": wait})
+    assert out == {"ok": True, "met": True}
+    status, out = _post(url + "/api/lesson/step",
+                        {"name": "segments-and-merges", "index": len(lesson["steps"])})
+    assert out["kind"] == "end"
+
+
+def test_lesson_cleanup_runs_every_cleanup_step_in_one_call(lesson_server):
+    start, sent = lesson_server
+    status, out = _post(start() + "/api/lesson/cleanup", {"name": "schema-changes", "index": 0})
+    assert status == 200 and [s["kind"] for s in out["steps"]] == ["http", "say"]
+    assert sent == [("GET", "/admin/collections", "DELETE")]
+
+
+def test_lesson_api_refuses_what_the_lesson_file_does_not_say(lesson_server):
+    start, sent = lesson_server
+    url = start()
+    status, out = _post(url + "/api/lesson/step", {"name": "../../etc", "index": 0})
+    assert status == 409 and "no lesson" in out["error"]
+    status, out = _post(url + "/api/lesson/poll", {"name": "analysis-chain", "index": 0})
+    assert status == 409 and "not a wait step" in out["error"]
+    status, out = _post(url + "/api/lesson/answer", {"name": "analysis-chain", "index": 0})
+    assert status == 409 and "not a question" in out["error"]
+    # a Solr lesson on an OpenSearch cluster is refused before anything is sent
+    status, out = _post(start("opensearch") + "/api/lesson/step",
+                        {"name": "analysis-chain", "index": 0})
+    assert status == 409 and "opensearch" in out["error"]
+    assert sent == []
+
+
+# -------------------------------------------------------------- experiment ---
+
+def _wait_until(pred, timeout=5.0):
+    import time as _t
+    end = _t.time() + timeout
+    while _t.time() < end:
+        if pred():
+            return True
+        _t.sleep(0.02)
+    return False
+
+
+def test_experiment_runs_in_the_background_and_reports_back(monkeypatch):
+    import indexplain.experiment as xp
+    from indexplain.actions import ActionRunner
+
+    gate = threading.Event()
+
+    def fake_run(spec, coll, knob, to, *, say, **kw):
+        say("phase A (result_cache = 512 entries): …")
+        gate.wait(5)
+        return {"collection": coll, "knob": knob, "phases": []}
+
+    monkeypatch.setattr(xp, "run_experiment", fake_run)
+    monkeypatch.setattr(xp, "format_report", lambda res: "the report")
+    r = ActionRunner(ClusterSpec())
+    assert r.start_experiment("c", "result_cache", 64, 50, 20, 10) == {"ok": True}
+    assert _wait_until(lambda: r.state()["experiment"]["lines"])
+    st = r.state()["experiment"]
+    assert st["running"] and st["knob"] == "result_cache" and st["est_s"] == 114
+    # while it runs: no second experiment, no load test, no knob turns
+    assert "already running" in r.start_experiment("c", "result_cache", 64, 50, 20, 10)["error"]
+    assert "experiment" in r.start_load("c", 10)["error"]
+    assert "experiment" in r.tune("c", "result_cache", 100)["error"]
+    gate.set()
+    assert _wait_until(lambda: not r.state()["experiment"]["running"])
+    st = r.state()["experiment"]
+    assert st["report"] == "the report" and st["error"] is None
+    assert r.state()["last_action"]["ok"] is True
+
+
+def test_experiment_refusals(monkeypatch):
+    import indexplain.experiment as xp
+    from indexplain.actions import ActionRunner
+
+    assert "Solr-only" in ActionRunner(ClusterSpec(engine="opensearch")).start_experiment(
+        "c", "k", 1, 50, 20, 10)["error"]
+    assert ActionRunner(ClusterSpec(engine="opensearch")).state()["experiment"]["available"] is False
+    r = ActionRunner(ClusterSpec())
+    assert "collection" in r.start_experiment("", "k", 1, 50, 20, 10)["error"]
+    assert "out of range" in r.start_experiment("c", "k", 1, 50, 2, 10)["error"]
+    # a failure inside the run is reported, with the CLI's prefix dropped
+    monkeypatch.setattr(xp, "run_experiment", lambda *a, **k: (_ for _ in ()).throw(
+        SystemExit("indexplain: no knob 'k' on c — available: filter_cache")))
+    assert r.start_experiment("c", "k", 1, 50, 20, 10)["ok"]
+    assert _wait_until(lambda: r.state()["experiment"]["error"])
+    assert r.state()["experiment"]["error"].startswith("no knob 'k'")
+
+
+def test_experiment_route_rejects_a_non_number():
+    class Runner:
+        def start_experiment(self, *a):
+            raise AssertionError("must not be called with a bad value")
+
+    handler = make_handler(ClusterSpec(), demo=False, runner=Runner(), logs=None)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        status, out = _post(f"http://127.0.0.1:{server.server_address[1]}/api/experiment/start",
+                            {"collection": "c", "knob": "result_cache", "to": "lots"})
+        assert status == 409 and "number" in out["error"]
+    finally:
+        server.shutdown()

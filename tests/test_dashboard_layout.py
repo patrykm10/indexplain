@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-TEMPLATE = (Path(__file__).parent.parent / "searchlab" / "templates"
+TEMPLATE = (Path(__file__).parent.parent / "indexplain" / "templates"
             / "dashboard.html")
 
 
